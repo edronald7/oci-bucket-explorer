@@ -1,3 +1,17 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logos/horizontal-dark.png">
+    <img src="assets/logos/horizontal-light.png" alt="OCI Bucket Explorer" width="520">
+  </picture>
+</p>
+
+<p align="center">
+  <a href="https://github.com/edronald7/oci-bucket-explorer/releases/latest"><img alt="Última versión" src="https://img.shields.io/github/v/release/edronald7/oci-bucket-explorer?label=versión&color=E50909"></a>
+  <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-08283F"></a>
+  <img alt="Java 21" src="https://img.shields.io/badge/Java-21-08283F">
+  <img alt="macOS y Windows" src="https://img.shields.io/badge/macOS%20%7C%20Windows-08283F">
+</p>
+
 # OCI Bucket Explorer
 
 Explorador de escritorio para buckets de **OCI Object Storage** usados como datalake. Está pensado para data engineers y analistas que ya tienen configurado `~/.oci/config`.
@@ -27,7 +41,7 @@ Junto a los binarios va `SHA256SUMS.txt` para verificar las descargas: `shasum -
 ### Instalación
 
 - **macOS:** abre el `.dmg` y arrastra la app a *Aplicaciones*. La app no está firmada con un certificado de Apple, así que la primera vez hay que hacer clic derecho → *Abrir* → *Abrir*. Si macOS dice que "está dañada", ejecuta `xattr -dr com.apple.quarantine "/Applications/OCI Bucket Explorer.app"`.
-- **Windows (portable):** descomprime el `.zip` en una carpeta tuya, por ejemplo `C:\Users\<usuario>\Apps`, y abre `OCI Bucket Explorer.bat`. `Crear acceso directo.bat` añade un acceso directo con icono en el Escritorio y en el menú Inicio. Si aparece SmartScreen: *Más información* → *Ejecutar de todas formas* (el paquete no está firmado).
+- **Windows (portable):** descomprime el `.zip` en una carpeta tuya, por ejemplo `C:\Users\<usuario>\Apps`, y abre `OCI Bucket Explorer.exe`. En el `.zip` generado desde macOS con `package-windows-portable.sh`, el lanzador es `OCI Bucket Explorer.bat`, y `Crear acceso directo.bat` añade un acceso directo con icono. Si aparece SmartScreen: *Más información* → *Ejecutar de todas formas* (el paquete no está firmado).
 - **Windows (`.msi`):** instalación por usuario, sin permisos de administrador; crea la entrada en el menú Inicio y el acceso directo.
 
 ### Requisito: perfil de OCI
@@ -55,7 +69,7 @@ Para probar con otra configuración sin tocar la real: `-Docibe.settings=/ruta/s
 | `packaging/package.sh dmg` | macOS | `.dmg` con el icono `assets/desktop/app.icns` |
 | `packaging/package.sh msi` | Windows (Git Bash) | `.msi` con `assets/desktop/app.ico` (requiere WiX 3) |
 | `WIN_JDK_TAG='jdk-21.0.6+7' packaging/package-windows-portable.sh` | macOS/Linux | `.zip` portable de Windows: runtime armado con `jlink` y el JDK de Windows (checksum verificado) |
-| Etiqueta `vX.Y.Z` en GitHub | GitHub Actions | `.dmg` arm64 y x64, `.msi` y `SHA256SUMS.txt` publicados en Releases ([release.yml](.github/workflows/release.yml)) |
+| Etiqueta `vX.Y.Z` en GitHub | GitHub Actions | `.dmg` arm64 y x64, `.msi`, `.zip` portable de Windows y `SHA256SUMS.txt` publicados en Releases ([release.yml](.github/workflows/release.yml)) |
 
 Para publicar una versión: sube `version` en `pom.xml`, haz commit y luego `git tag v1.0.0 && git push --tags`.
 

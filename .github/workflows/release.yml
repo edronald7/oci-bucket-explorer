@@ -24,9 +24,9 @@ jobs:
     strategy:
       matrix:
         include:
-          - runner: macos-14   # Apple Silicon
+          - runner: macos-15         # Apple Silicon
             arch: arm64
-          - runner: macos-13   # Intel
+          - runner: macos-15-intel   # Intel (macos-13 fue retirado por GitHub)
             arch: x64
     runs-on: ${{ matrix.runner }}
     steps:
@@ -39,7 +39,9 @@ jobs:
           VERSION=$(mvn -q -B help:evaluate -Dexpression=project.version -DforceStdout)
           mv dist/*.dmg "dist/OCI-Bucket-Explorer-${VERSION}-macos-${{ matrix.arch }}.dmg"
       - uses: actions/upload-artifact@v4
-        with: { name: macos-${{ matrix.arch }}, path: dist/*.dmg }
+        with:
+          name: macos-${{ matrix.arch }}
+          path: dist/*.dmg
 
   windows:
     needs: test
@@ -51,15 +53,36 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21', cache: maven }
-      - name: msi (WiX viene preinstalado en windows-latest)
+      - name: WiX 3 (jpackage de Java 21 lo necesita para el .msi)
+        run: |
+          if ! command -v candle.exe >/dev/null 2>&1; then
+            choco install wixtoolset --version 3.14.1 -y --no-progress
+            echo "C:/Program Files (x86)/WiX Toolset v3.14/bin" >> "$GITHUB_PATH"
+          fi
+      - name: msi
         run: |
           packaging/package.sh msi
           VERSION=$(mvn -q -B help:evaluate -Dexpression=project.version -DforceStdout)
           mv dist/*.msi "dist/OCI-Bucket-Explorer-${VERSION}-windows-x64.msi"
+      - name: zip portable (app-image con lanzador .exe e icono, sin instalación)
+        run: |
+          VERSION=$(mvn -q -B help:evaluate -Dexpression=project.version -DforceStdout)
+          DEST=build/portable packaging/package.sh app-image
+          cp packaging/windows/LEEME.txt "build/portable/OCI Bucket Explorer/LEEME.txt"
+          # el lanzador aquí es un .exe con icono: no hace falta el .bat ni el script de acceso directo
+          sed -i "s/@VERSION@/${VERSION}/; s/OCI Bucket Explorer.bat/OCI Bucket Explorer.exe/; /Crear acceso directo/,+1d" "build/portable/OCI Bucket Explorer/LEEME.txt"
+          cp LICENSE "build/portable/OCI Bucket Explorer/LICENSE.txt"
+          (cd build/portable && 7z a -tzip "../../dist/OCI-Bucket-Explorer-${VERSION}-windows-x64.zip" "OCI Bucket Explorer" >/dev/null)
       - uses: actions/upload-artifact@v4
-        with: { name: windows-x64, path: dist/*.msi }
+        with:
+          name: windows-x64
+          path: |
+            dist/*.msi
+            dist/*.zip
 
   release:
+    # Ejecución manual (workflow_dispatch): solo genera los artefactos descargables del run; el Release necesita una etiqueta.
+    if: startsWith(github.ref, 'refs/tags/')
     needs: [macos, windows]
     runs-on: ubuntu-latest
     steps:
