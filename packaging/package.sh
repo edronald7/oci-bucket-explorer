@@ -11,23 +11,30 @@ TYPE="${1:-app-image}"
 VERSION="$(mvn -q -B help:evaluate -Dexpression=project.version -DforceStdout 2>/dev/null || echo 0.1.0)"
 mvn -q -B -DskipTests package
 
-case "$(uname -s)" in
+# OS_NAME y JPACKAGE se pueden sobrescribir para probar el script (p. ej. JPACKAGE=echo OS_NAME=MINGW64)
+OS_NAME="${OS_NAME:-$(uname -s)}"
+JPACKAGE="${JPACKAGE:-jpackage}"
+EXTRA=()
+case "$OS_NAME" in
   Darwin) ICON=assets/desktop/app.icns; EXTRA=(--mac-package-name "Bucket Explorer") ;;
   MINGW*|MSYS*|CYGWIN*) ICON=assets/desktop/app.ico
-    EXTRA=(--win-menu --win-shortcut --win-dir-chooser --win-per-user-install --win-menu-group "OCI Bucket Explorer"
-           --win-upgrade-uuid 709e2c66-01e6-42c6-b773-cd5231a05f74) ;;
-  *) ICON=assets/icons/app-512.png; EXTRA=() ;;
+    # Opciones de instalador: jpackage las rechaza con --type app-image (el zip portable)
+    if [[ "$TYPE" == msi || "$TYPE" == exe ]]; then
+      EXTRA=(--win-menu --win-shortcut --win-dir-chooser --win-per-user-install --win-menu-group "OCI Bucket Explorer"
+             --win-upgrade-uuid 709e2c66-01e6-42c6-b773-cd5231a05f74)
+    fi ;;
+  *) ICON=assets/icons/app-512.png ;;
 esac
 
 APP_VERSION="${APP_VERSION:-${VERSION%%-*}}"
 # macOS exige que la versión empiece por 1 o más: 0.x.y se publica como 1.x.y salvo que se indique APP_VERSION.
-if [[ "$(uname -s)" == Darwin && "$APP_VERSION" == 0.* ]]; then APP_VERSION="1.${APP_VERSION#0.}"; fi
+if [[ "$OS_NAME" == Darwin && "$APP_VERSION" == 0.* ]]; then APP_VERSION="1.${APP_VERSION#0.}"; fi
 
 DEST="${DEST:-dist}"
 rm -rf target/jpackage-input && mkdir -p "$DEST" target/jpackage-input
 cp target/oci-bucket-explorer.jar target/jpackage-input/
 
-jpackage \
+"$JPACKAGE" \
   --type "$TYPE" \
   --name "OCI Bucket Explorer" \
   --app-version "$APP_VERSION" \
@@ -39,6 +46,6 @@ jpackage \
   --icon "$ICON" \
   --java-options "-Xmx2g" \
   --dest "$DEST" \
-  "${EXTRA[@]}"
+  ${EXTRA[@]+"${EXTRA[@]}"}
 
 echo "Listo en $DEST/:"; ls -lh "$DEST"
