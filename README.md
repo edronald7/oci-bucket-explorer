@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/edronald7/oci-bucket-explorer/releases/latest"><img alt="Última versión" src="https://img.shields.io/github/v/release/edronald7/oci-bucket-explorer?label=versión&color=E50909"></a>
+  <a href="https://github.com/edronald7/oci-bucket-explorer/releases/latest"><img alt="Última versión" src="https://img.shields.io/github/v/release/edronald7/oci-bucket-explorer?label=versi%C3%B3n&color=E50909&cacheSeconds=3600"></a>
   <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-08283F"></a>
   <img alt="Java 21" src="https://img.shields.io/badge/Java-21-08283F">
   <img alt="macOS y Windows" src="https://img.shields.io/badge/macOS%20%7C%20Windows-08283F">
