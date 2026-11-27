@@ -153,4 +153,5 @@ Cubren rutas `oci://`, tipos de archivo, mapeo de claves al copiar o renombrar, 
 - **Código fuente y problemas:** https://github.com/edronald7/oci-bucket-explorer
 - **Licencia:** [MIT](LICENSE).
 
+
 Proyecto independiente, no afiliado ni respaldado por Oracle. Oracle y OCI son marcas de Oracle Corporation.
