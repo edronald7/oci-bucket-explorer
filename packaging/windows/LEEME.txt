@@ -1,0 +1,19 @@
+OCI Bucket Explorer @VERSION@ - Windows x64 (portable)
+===================================================
+
+No necesita instalar Java: incluye su propio runtime (Java 21) en la carpeta runtime\.
+
+1. Descomprime esta carpeta en un lugar con permisos de escritura,
+   por ejemplo C:\Users\<tu usuario>\Apps\OCI-Bucket-Explorer
+   (la app crea temp\ aquí para las vistas previas; se borra al salir).
+2. Requisito: tener configurado %USERPROFILE%\.oci\config (OCI CLI / SDK).
+3. Abre "OCI Bucket Explorer.bat".
+4. Opcional: "Crear acceso directo.bat" añade un acceso directo con icono
+   en el Escritorio y en el menú Inicio.
+
+Si Windows SmartScreen avisa ("Windows protegió su PC"), pulsa
+"Más información" > "Ejecutar de todas formas": el paquete no está firmado.
+
+Soporte: edronald7@gmail.com
+Código fuente: https://github.com/edronald7/oci-bucket-explorer
+Licencia: MIT (LICENSE.txt). Proyecto independiente, no afiliado a Oracle.

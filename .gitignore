@@ -1,0 +1,51 @@
+# --- Build y binarios (los instaladores se publican en GitHub Releases, no en el repo) ---
+target/
+dist/
+out/
+*.dmg
+*.msi
+*.exe
+*.pkg
+*.deb
+*.rpm
+
+# --- Datos locales de la app: vistas previas y configuración personal ---
+temp/
+settings.json
+config.ini
+.oci-bucket-explorer/
+
+# --- Credenciales y secretos: nunca deben subirse ---
+.oci/
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+.env
+.env.*
+*secret*
+*credentials*
+
+# --- Notas personales y borradores ---
+nota.txt
+notas/
+*.local.md
+
+# --- Logs y volcados ---
+*.log
+hs_err_pid*.log
+replay_pid*.log
+*.dump
+*.dumpstream
+
+# --- IDE y sistema operativo ---
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+.DS_Store
+Thumbs.db
+desktop.ini
