@@ -1,5 +1,6 @@
 package io.github.edronald7.ocibe.core.tasks;
 
+import io.github.edronald7.ocibe.core.i18n.I18n;
 /**
  * Estimación aproximada de la duración de una copia del lado del servidor. Modelo simple y explícito:
  * cada objeto tiene un coste fijo (CopyObject + seguimiento del work request) repartido entre los hilos, y los
@@ -31,8 +32,8 @@ public final class TransferEstimate {
         double byBytes = b / bw;
         double listing = n / 1000.0 * 0.3; // una página de listado (1.000 objetos) ≈ 0,3 s
         long typical = Math.round(Math.max(byObjects, byBytes) + listing);
-        String assumptions = String.format("Supuestos: %.1f s por objeto entre %d hilos y ~%d MB/s agregados (%s).",
-                perObject, t, Math.round(bw / 1024 / 1024), crossRegion ? "entre regiones" : "misma región");
+        String assumptions = String.format(I18n.locale(), I18n.t("Supuestos: %.1f s por objeto entre %d hilos y ~%d MB/s agregados (%s)."),
+                perObject, t, Math.round(bw / 1024 / 1024), crossRegion ? I18n.t("entre regiones") : I18n.t("misma región"));
         return new Result(typical, Math.round(typical * 0.5), typical * 2, assumptions);
     }
 
@@ -48,6 +49,6 @@ public final class TransferEstimate {
         if (h < 48) {
             return h + " h" + (m % 60 == 0 ? "" : " " + (m % 60) + " min");
         }
-        return (h / 24) + " días " + (h % 24) + " h";
+        return (h / 24) + I18n.t(" días ") + (h % 24) + " h";
     }
 }

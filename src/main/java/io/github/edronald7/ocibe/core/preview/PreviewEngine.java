@@ -1,5 +1,6 @@
 package io.github.edronald7.ocibe.core.preview;
 
+import io.github.edronald7.ocibe.core.i18n.I18n;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -42,11 +43,12 @@ public final class PreviewEngine implements AutoCloseable {
         try {
             Class.forName("org.duckdb.DuckDBDriver");
         } catch (ClassNotFoundException e) {
-            throw new SQLException("Driver DuckDB no disponible", e);
+            throw new SQLException(I18n.t("Driver DuckDB no disponible"), e);
         }
         this.conn = DriverManager.getConnection("jdbc:duckdb:");
         try (Statement st = conn.createStatement()) {
             st.execute("CREATE VIEW archivo AS SELECT * FROM " + source);
+            st.execute("CREATE VIEW file AS SELECT * FROM archivo"); // alias en inglés para la pestaña SQL
         }
     }
 
@@ -184,7 +186,7 @@ public final class PreviewEngine implements AutoCloseable {
                 }
                 String rep = rs.getString("repetition_type");
                 out.add(new SchemaRow(rs.getString("name"), physical, log == null ? "—" : log,
-                        "REQUIRED".equalsIgnoreCase(rep) ? "No" : "REPEATED".equalsIgnoreCase(rep) ? "Repetido" : "Sí"));
+                        "REQUIRED".equalsIgnoreCase(rep) ? "No" : "REPEATED".equalsIgnoreCase(rep) ? I18n.t("Repetido") : I18n.t("Sí")));
             }
         }
         return out;

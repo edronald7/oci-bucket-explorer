@@ -30,7 +30,18 @@ public class Settings {
     public String tempDir = defaultTempDir();
     public int maxPreviewMb = 100;
 
-    public int pageSize = 1000;
+    /** Solo lectura de versiones anteriores (antes: elementos por página); ya no se usa. */
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    public Integer pageSize;
+
+    /** Árbol lateral: carpetas por carga y tope de peticiones por carga ("Mostrar más…" continúa). */
+    public int treeBatch = 10;
+    public int treeMaxRequests = 15;
+    /** Lista central: elementos por carga y tope de peticiones por carga ("Cargar más…" continúa). */
+    public int listBatch = 25;
+    public int listMaxRequests = 30;
+    /** Idioma de la interfaz: "es", "en" o vacío = según el sistema operativo. */
+    public String language = "";
     public boolean detectDelta = true;
     public boolean countBeforeOps = true;
     public boolean showHidden = false;

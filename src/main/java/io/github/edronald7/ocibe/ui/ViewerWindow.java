@@ -1,5 +1,6 @@
 package io.github.edronald7.ocibe.ui;
 
+import io.github.edronald7.ocibe.core.i18n.I18n;
 import io.github.edronald7.ocibe.core.oci.Entry;
 import io.github.edronald7.ocibe.core.preview.CsvSniffer;
 import io.github.edronald7.ocibe.core.preview.PreviewEngine;
@@ -65,8 +66,8 @@ final class ViewerWindow {
     private final TableView<List<String>> dataTable = new TableView<>();
     private final Label matchLabel = Fx.label("", "muted", "small");
     private final Label rangeLabel = Fx.label("", "muted", "small");
-    private final Button prevBtn = Fx.button("Anteriores", "small-btn");
-    private final Button nextBtn = Fx.button("Siguientes " + PAGE, "small-btn");
+    private final Button prevBtn = Fx.button(I18n.t("Anteriores"), "small-btn");
+    private final Button nextBtn = Fx.button(I18n.t("Siguientes ") + PAGE, "small-btn");
     private final Label subtitle = Fx.label("", "muted", "small");
     private boolean applyingSort;
 
@@ -80,7 +81,7 @@ final class ViewerWindow {
         this.csv = csv;
         this.downloadMs = downloadMs;
         stage.initOwner(owner);
-        stage.setTitle(entry.name() + " — Vista previa");
+        stage.setTitle(entry.name() + I18n.t(" — Vista previa"));
     }
 
     static ViewerWindow parquet(AppContext ctx, Stage owner, String bucket, Entry e, Path f, long ms) {
@@ -137,8 +138,8 @@ final class ViewerWindow {
             subtitle.setText(subtitleText(cols.size(), -1));
             root.setCenter(tabs());
         }, err -> {
-            root.setCenter(MainCenter.message("No se pudo abrir el archivo: " + Fx.message(err)
-                    + (mode == Mode.CSV ? "\nPrueba con otro separador o codificación." : "")));
+            root.setCenter(MainCenter.message(I18n.t("No se pudo abrir el archivo: ") + Fx.message(err)
+                    + (mode == Mode.CSV ? I18n.t("\nPrueba con otro separador o codificación.") : "")));
         });
     }
 
@@ -148,7 +149,7 @@ final class ViewerWindow {
         Button back = new Button();
         back.getStyleClass().setAll("button", "icon-btn");
         back.setGraphic(Icons.stroke(Icons.BACK, 18, Color.web("#59636E")));
-        back.setAccessibleText("Cerrar visor");
+        back.setAccessibleText(I18n.t("Cerrar visor"));
         back.setOnAction(e -> stage.close());
         String badgeCls = switch (mode) {
             case PARQUET, FOOTER -> "badge-parquet";
@@ -157,9 +158,9 @@ final class ViewerWindow {
         };
         String badgeText = switch (mode) {
             case PARQUET -> "PARQUET";
-            case FOOTER -> "PARQUET · SOLO FOOTER";
+            case FOOTER -> I18n.t("PARQUET · SOLO FOOTER");
             case CSV -> "CSV";
-            case TEXT -> "TEXTO";
+            case TEXT -> I18n.t("TEXTO");
         };
         HBox titleRow = Fx.row(8, Fx.badge(badgeText, badgeCls), Fx.label(entry.name(), "mono", "bold"));
         subtitle.setText(subtitleText(-1, -1));
@@ -170,7 +171,7 @@ final class ViewerWindow {
         h.setPadding(new Insets(12, 20, 12, 20));
         h.setStyle("-fx-border-color: transparent transparent -c-border transparent;");
         if (mode == Mode.PARQUET || mode == Mode.CSV) {
-            Button export = Fx.button("Exportar a CSV");
+            Button export = Fx.button(I18n.t("Exportar a CSV"));
             export.setGraphic(Icons.stroke(Icons.DOWNLOAD, 14, Color.web("#1B1F24")));
             export.setOnAction(e -> exportView());
             h.getChildren().add(export);
@@ -182,21 +183,21 @@ final class ViewerWindow {
         String parent = entry.key().contains("/") ? entry.key().substring(0, entry.key().lastIndexOf('/') + 1) : "";
         StringBuilder sb = new StringBuilder(bucket).append('/').append(parent).append(" · ").append(Fx.bytes(entry.size()));
         if (rows >= 0) {
-            sb.append(" · ").append(Fx.num(rows)).append(" filas");
+            sb.append(" · ").append(Fx.num(rows)).append(I18n.t(" filas"));
         }
         if (cols >= 0) {
-            sb.append(" · ").append(cols).append(" columnas");
+            sb.append(" · ").append(cols).append(I18n.t(" columnas"));
         }
-        sb.append(mode == Mode.FOOTER ? " · solo se leyó el footer, los datos no se descargaron" : " · copia local en temp/ (se borra al cerrar)");
+        sb.append(mode == Mode.FOOTER ? I18n.t(" · solo se leyó el footer, los datos no se descargaron") : I18n.t(" · copia local en temp/ (se borra al cerrar)"));
         return sb.toString();
     }
 
     private Node footer() {
         String left = mode == Mode.FOOTER
-                ? "Metadata leída con 2 peticiones de rango (sin descargar el archivo)"
-                : (downloadMs > 0 ? "Descargado en " + String.format(Fx.ES, "%.1f", downloadMs / 1000.0) + " s · " : "Copia de esta sesión · ")
+                ? I18n.t("Metadata leída con 2 peticiones de rango (sin descargar el archivo)")
+                : (downloadMs > 0 ? I18n.t("Descargado en ") + String.format(Fx.locale(), "%.1f", downloadMs / 1000.0) + " s · " : I18n.t("Copia de esta sesión · "))
                 + "temp/" + TempManager.displayName(file);
-        HBox f = Fx.row(16, new Label(left), Fx.spacer(), new Label("Solo lectura · los cambios nunca se escriben en el bucket"));
+        HBox f = Fx.row(16, new Label(left), Fx.spacer(), new Label(I18n.t("Solo lectura · los cambios nunca se escriben en el bucket")));
         f.getStyleClass().add("statusbar");
         f.setPadding(new Insets(0, 20, 0, 20));
         return f;
@@ -206,9 +207,9 @@ final class ViewerWindow {
         TabPane tp = new TabPane();
         tp.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         if (mode != Mode.FOOTER) {
-            tp.getTabs().add(new Tab("Datos", dataTab()));
+            tp.getTabs().add(new Tab(I18n.t("Datos"), dataTab()));
         }
-        tp.getTabs().add(new Tab("Esquema", schemaTab()));
+        tp.getTabs().add(new Tab(I18n.t("Esquema"), schemaTab()));
         if (mode == Mode.PARQUET || mode == Mode.FOOTER) {
             tp.getTabs().add(new Tab("Metadata", metaTab()));
         }
@@ -223,7 +224,7 @@ final class ViewerWindow {
     private Node dataTab() {
         TextField filterField = new TextField();
         filterField.getStyleClass().add("mono");
-        filterField.setPromptText("Filtro SQL, ej. tienda = 'T-014' AND monto > 100   (Enter para aplicar)");
+        filterField.setPromptText(I18n.t("Filtro SQL, ej. tienda = 'T-014' AND monto > 100   (Enter para aplicar)"));
         filterField.setOnAction(e -> {
             filter = filterField.getText().trim();
             offset = 0;
@@ -246,7 +247,7 @@ final class ViewerWindow {
         bar.setStyle("-fx-background-color: -c-surface-2; -fx-border-color: transparent transparent -c-soft transparent;");
 
         dataTable.getStyleClass().add("data-table");
-        dataTable.setPlaceholder(Fx.label("Cargando…", "muted"));
+        dataTable.setPlaceholder(Fx.label(I18n.t("Cargando…"), "muted"));
         dataTable.setSortPolicy(t -> {
             if (applyingSort) {
                 return true;
@@ -281,14 +282,14 @@ final class ViewerWindow {
                 dataTable.getColumns().setAll(buildColumns(page.columns(), true));
             }
             dataTable.getItems().setAll(page.rows());
-            dataTable.setPlaceholder(Fx.label(f.isEmpty() ? "El archivo no tiene filas" : "Ninguna fila cumple el filtro", "muted"));
-            String order = orderCol == null ? "" : " · ordenado por " + orderCol + (orderDesc ? " ▼" : " ▲");
-            matchLabel.setText(f.isEmpty() ? Fx.num(matching) + " filas" + order : Fx.num(matching) + " filas coinciden" + order);
+            dataTable.setPlaceholder(Fx.label(f.isEmpty() ? I18n.t("El archivo no tiene filas") : I18n.t("Ninguna fila cumple el filtro"), "muted"));
+            String order = orderCol == null ? "" : I18n.t(" · ordenado por ") + orderCol + (orderDesc ? " ▼" : " ▲");
+            matchLabel.setText(f.isEmpty() ? Fx.num(matching) + I18n.t(" filas") + order : Fx.num(matching) + I18n.t(" filas coinciden") + order);
             if (f.isEmpty()) {
                 subtitle.setText(subtitleText(page.columns().size(), matching));
             }
             long to = Math.min(offset + page.rows().size(), matching);
-            rangeLabel.setText(matching == 0 ? "" : "Mostrando " + Fx.num(offset + 1) + "–" + Fx.num(to));
+            rangeLabel.setText(matching == 0 ? "" : I18n.t("Mostrando ") + Fx.num(offset + 1) + "–" + Fx.num(to));
             prevBtn.setDisable(offset == 0);
             nextBtn.setDisable(to >= matching);
         }, err -> {
@@ -373,12 +374,12 @@ final class ViewerWindow {
         Fx.run(() -> {
             engine.exportView(f, orderCol, orderDesc, target);
             return null;
-        }, ok -> Fx.info(stage, "Exportado", "Guardado en " + target), err -> Fx.error(stage, "No se pudo exportar", err));
+        }, ok -> Fx.info(stage, I18n.t("Exportado"), I18n.t("Guardado en ") + target), err -> Fx.error(stage, I18n.t("No se pudo exportar"), err));
     }
 
     private Path chooseCsv(String suggested) {
         FileChooser fc = new FileChooser();
-        fc.setTitle("Exportar a CSV");
+        fc.setTitle(I18n.t("Exportar a CSV"));
         fc.setInitialFileName(suggested);
         fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("CSV", "*.csv"));
         File f = fc.showSaveDialog(stage);
@@ -389,13 +390,13 @@ final class ViewerWindow {
 
     private Node schemaTab() {
         TableView<String[]> t = new TableView<>();
-        t.setPlaceholder(Fx.label("Cargando…", "muted"));
+        t.setPlaceholder(Fx.label(I18n.t("Cargando…"), "muted"));
         boolean pq = mode == Mode.PARQUET || mode == Mode.FOOTER;
         if (pq) {
-            t.getColumns().addAll(List.of(col("#", 50, r -> r[0]), col("Columna", 220, r -> r[1]), col("Tipo físico", 220, r -> r[2]),
-                    col("Tipo lógico", 240, r -> r[3]), col("Nulos", 100, r -> r[4])));
+            t.getColumns().addAll(List.of(col("#", 50, r -> r[0]), col(I18n.t("Columna"), 220, r -> r[1]), col(I18n.t("Tipo físico"), 220, r -> r[2]),
+                    col(I18n.t("Tipo lógico"), 240, r -> r[3]), col(I18n.t("Nulos"), 100, r -> r[4])));
         } else {
-            t.getColumns().addAll(List.of(col("#", 50, r -> r[0]), col("Columna", 260, r -> r[1]), col("Tipo inferido", 240, r -> r[2])));
+            t.getColumns().addAll(List.of(col("#", 50, r -> r[0]), col(I18n.t("Columna"), 260, r -> r[1]), col(I18n.t("Tipo inferido"), 240, r -> r[2])));
         }
         Fx.run(() -> {
             List<String[]> rows = new java.util.ArrayList<>();
@@ -431,19 +432,19 @@ final class ViewerWindow {
         GridPane cards = new GridPane();
         cards.setHgap(12);
         TableView<String[]> stats = new TableView<>();
-        stats.getColumns().addAll(List.of(col("Columna", 200, r -> r[0]), col("Mín", 220, r -> r[1]), col("Máx", 220, r -> r[2]),
-                col("Nulos", 110, r -> r[3]), col("Codificación", 220, r -> r[4])));
-        stats.setPlaceholder(Fx.label("Cargando…", "muted"));
-        Label note = Fx.label("Leído solo del footer del archivo. Funciona también con parquets de más de " + ctx.settings().maxPreviewMb
-                + " MB porque no requiere descargarlos completos.", "muted", "small");
+        stats.getColumns().addAll(List.of(col(I18n.t("Columna"), 200, r -> r[0]), col(I18n.t("Mín"), 220, r -> r[1]), col(I18n.t("Máx"), 220, r -> r[2]),
+                col(I18n.t("Nulos"), 110, r -> r[3]), col(I18n.t("Codificación"), 220, r -> r[4])));
+        stats.setPlaceholder(Fx.label(I18n.t("Cargando…"), "muted"));
+        Label note = Fx.label(I18n.t("Leído solo del footer del archivo. Funciona también con parquets de más de ") + ctx.settings().maxPreviewMb
+                + I18n.t(" MB porque no requiere descargarlos completos."), "muted", "small");
         note.setWrapText(true);
         Fx.run(() -> new Object[]{engine.fileMeta(), engine.stats()}, res -> {
             PreviewEngine.FileMeta m = (PreviewEngine.FileMeta) res[0];
             @SuppressWarnings("unchecked")
             List<PreviewEngine.ColumnStats> st = (List<PreviewEngine.ColumnStats>) res[1];
             String[][] items = {
-                    {"Filas", Fx.num(m.rows())}, {"Row groups", Fx.num(m.rowGroups())}, {"Compresión", nz(m.compression())},
-                    {"Formato", "Parquet v" + nz(m.formatVersion())}, {"Creado por", shortCreatedBy(m.createdBy())}};
+                    {I18n.t("Filas"), Fx.num(m.rows())}, {"Row groups", Fx.num(m.rowGroups())}, {I18n.t("Compresión"), nz(m.compression())},
+                    {I18n.t("Formato"), "Parquet v" + nz(m.formatVersion())}, {I18n.t("Creado por"), shortCreatedBy(m.createdBy())}};
             for (int i = 0; i < items.length; i++) {
                 VBox c = new VBox(4, Fx.label(items[i][0], "muted", "small"), Fx.label(items[i][1], i == 4 ? "mono" : "stat-value"));
                 c.getStyleClass().add("card");
@@ -477,26 +478,26 @@ final class ViewerWindow {
     // ------------------------------------------------------------ SQL
 
     private Node sqlTab() {
-        TextArea sql = new TextArea("SELECT *\nFROM archivo\nLIMIT 100;");
+        TextArea sql = new TextArea("SELECT *\nFROM " + (I18n.isEnglish() ? "file" : "archivo") + "\nLIMIT 100;");
         sql.getStyleClass().add("mono");
         sql.setPrefRowCount(5);
         TableView<List<String>> result = new TableView<>();
         result.getStyleClass().add("data-table");
-        result.setPlaceholder(Fx.label("Escribe una consulta y pulsa Ejecutar (Ctrl+Enter)", "muted"));
+        result.setPlaceholder(Fx.label(I18n.t("Escribe una consulta y pulsa Ejecutar (Ctrl+Enter)"), "muted"));
         Label info = Fx.label("Ctrl + Enter", "muted", "small");
-        Button run = Fx.button("Ejecutar", "btn-primary");
+        Button run = Fx.button(I18n.t("Ejecutar"), "btn-primary");
         run.setGraphic(Icons.filled(Icons.PLAY, 12, Color.WHITE, Color.WHITE));
-        Button export = Fx.button("Exportar resultado a CSV", "small-btn");
+        Button export = Fx.button(I18n.t("Exportar resultado a CSV"), "small-btn");
         export.setDisable(true);
         Runnable exec = () -> {
             String q = sql.getText();
             run.setDisable(true);
-            info.setText("Ejecutando…");
+            info.setText(I18n.t("Ejecutando…"));
             Fx.run(() -> engine.sql(q, SQL_MAX_ROWS), page -> {
                 run.setDisable(false);
                 result.getColumns().setAll(buildColumns(page.columns(), false));
                 result.getItems().setAll(page.rows());
-                info.setText(Fx.num(page.rows().size()) + (page.rows().size() >= SQL_MAX_ROWS ? "+ filas (mostrando las primeras " + Fx.num(SQL_MAX_ROWS) + ")" : " filas")
+                info.setText(Fx.num(page.rows().size()) + (page.rows().size() >= SQL_MAX_ROWS ? I18n.t("+ filas (mostrando las primeras ") + Fx.num(SQL_MAX_ROWS) + ")" : I18n.t(" filas"))
                         + " · " + page.elapsedMs() + " ms");
                 export.setDisable(false);
             }, err -> {
@@ -520,10 +521,10 @@ final class ViewerWindow {
                 Fx.run(() -> {
                     engine.exportSql(q, target);
                     return null;
-                }, ok -> Fx.info(stage, "Exportado", "Guardado en " + target), err -> Fx.error(stage, "No se pudo exportar", err));
+                }, ok -> Fx.info(stage, I18n.t("Exportado"), I18n.t("Guardado en ") + target), err -> Fx.error(stage, I18n.t("No se pudo exportar"), err));
             }
         });
-        Label hint = Fx.label("Consulta DuckDB sobre la copia local · la tabla se llama «archivo»", "muted", "small");
+        Label hint = Fx.label(I18n.t("Consulta DuckDB sobre la copia local · la tabla se llama «archivo»"), "muted", "small");
         VBox top = new VBox(10, hint, sql, Fx.row(10, run, info, Fx.spacer(), export));
         top.setPadding(new Insets(16, 20, 16, 20));
         top.setStyle("-fx-background-color: -c-surface-2; -fx-border-color: transparent transparent -c-border transparent;");
@@ -534,7 +535,7 @@ final class ViewerWindow {
     // ------------------------------------------------------------ Texto plano
 
     private Node textView() {
-        TextArea ta = new TextArea("Cargando…");
+        TextArea ta = new TextArea(I18n.t("Cargando…"));
         ta.setEditable(false);
         ta.getStyleClass().add("mono");
         Label note = Fx.label("", "muted", "small");
@@ -546,9 +547,9 @@ final class ViewerWindow {
             return new Object[]{new String(shown, Charset.forName(enc)), truncated, enc};
         }, res -> {
             ta.setText((String) res[0]);
-            note.setText("Codificación " + res[2] + ((boolean) res[1] ? " · se muestran los primeros 5 MB" : ""));
+            note.setText(I18n.t("Codificación ") + res[2] + ((boolean) res[1] ? I18n.t(" · se muestran los primeros 5 MB") : ""));
             subtitle.setText(subtitleText(-1, -1));
-        }, err -> ta.setText("No se pudo leer: " + Fx.message(err)));
+        }, err -> ta.setText(I18n.t("No se pudo leer: ") + Fx.message(err)));
         VBox.setVgrow(ta, Priority.ALWAYS);
         VBox v = new VBox(8, note, ta);
         v.setPadding(new Insets(16, 20, 16, 20));
@@ -558,7 +559,7 @@ final class ViewerWindow {
     /** Estados de carga/error centrados. */
     private static final class MainCenter {
         static Node loading() {
-            return message("Abriendo con DuckDB…");
+            return message(I18n.t("Abriendo con DuckDB…"));
         }
 
         static Node message(String text) {

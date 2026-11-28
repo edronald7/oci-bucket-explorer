@@ -24,7 +24,7 @@ Hay dos detalles de OCI que condicionan el diseño:
 
 | Tema | Decisión |
 |---|---|
-| Niveles muy grandes | **Páginas + filtro.** Se cargan 1.000 entradas (configurable) con el botón "Cargar más". El filtro por prefijo se resuelve en el servidor. Nunca se recorre todo el nivel ni sus subcarpetas. |
+| Niveles muy grandes | **Carga progresiva con tope de peticiones.** Los elementos se ven mientras llegan. Cada carga se detiene al juntar 10 carpetas en el árbol o 25 elementos en la lista, o al llegar a 15/30 peticiones, y «Mostrar más…» / «Cargar más…» continúan donde se quedó. Como OCI aplica el `limit` a los objetos recorridos, cuando el `nextStartWith` cae dentro de una carpeta ya listada se salta su contenido. Nunca se recorren subcarpetas. |
 | Motor de operaciones | **OCI Java SDK** directo (`CopyObject`, `RenameObject`, `DeleteObject`, work requests). No depende de la CLI `oci`. |
 | Copiar y mover | **Del lado del servidor:** los datos no pasan por el equipo. Mover = copiar y eliminar el origen solo tras confirmar la copia. Dentro del mismo bucket, mover y renombrar usan `RenameObject`, que solo cambia metadatos. |
 | Operaciones masivas | **Cola de tareas:** conteo previo (cancelable) y ejecución en segundo plano con N hilos, progreso, pausa, cancelación y log de errores. |
@@ -35,6 +35,8 @@ Hay dos detalles de OCI que condicionan el diseño:
 | Archivos temporales | **Al salir se pide confirmación** para borrar `temp/`, con el borrado marcado por defecto y la opción "Conservar para la próxima sesión". |
 | Visor de datos | DuckDB embebido: datos con filtro y orden, esquema, metadata parquet, consultas SQL y exportación a CSV. Los parquets que superan el límite muestran esquema y metadata descargando solo el footer. |
 | Delta Lake | Insignia "DELTA" cuando una carpeta contiene `_delta_log/`, con la versión actual y el historial de commits. No se leen los datos de la tabla. |
+| Filtros por prefijo | Dos filtros independientes, resueltos por OCI: uno fijo sobre las carpetas de la raíz en el árbol (se conserva al navegar y se quita con ✕) y uno temporal para la lista, que aparece cuando quedan elementos por cargar. |
+| Idioma | Español por defecto e inglés. Se detecta del sistema operativo la primera vez y se puede elegir desde la primera pantalla del asistente. |
 | Extras | Favoritos, ruta `oci://` editable, subir arrastrando archivos, copiar URI, enlaces pre-autenticados (PAR) y descarga. |
 | Apariencia | Tema claro/oscuro que sigue al sistema operativo en vivo, con un botón para fijarlo. Iconos, logos y splash de [assets/](../assets/README.md). |
 | Distribución | `jpackage` con su propio runtime de Java: `.dmg` en macOS y `.msi` o `.zip` portable en Windows. Los instaladores se publican en GitHub Releases. |

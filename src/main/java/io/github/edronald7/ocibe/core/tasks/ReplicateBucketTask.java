@@ -1,5 +1,6 @@
 package io.github.edronald7.ocibe.core.tasks;
 
+import io.github.edronald7.ocibe.core.i18n.I18n;
 import com.oracle.bmc.model.BmcException;
 import io.github.edronald7.ocibe.core.oci.ObjectStorageService;
 
@@ -28,7 +29,7 @@ public final class ReplicateBucketTask extends CopyMoveTask {
                                String storageTier, boolean move, Conflict conflict, boolean deleteSourceBucket) {
         super(os, move ? "MOVER BUCKET" : "REPLICAR",
                 srcBucket + " (" + srcRegion + ") → " + dstBucket + " (" + dstRegion + ")",
-                move ? "Mover bucket completo" : "Replicar bucket completo",
+                move ? I18n.t("Mover bucket completo") : I18n.t("Replicar bucket completo"),
                 srcRegion, srcBucket, List.of(new Item("", true, -1)), "",
                 dstRegion, dstBucket, "", move, conflict);
         this.os = os;
@@ -45,46 +46,46 @@ public final class ReplicateBucketTask extends CopyMoveTask {
 
     @Override
     protected void count() throws Exception {
-        setPhase("Contando objetos del bucket origen");
+        setPhase(I18n.t("Contando objetos del bucket origen"));
         super.count();
     }
 
     @Override
     protected void prepare() {
         if (createDestination) {
-            setPhase("Creando el bucket destino " + dstBucket + " en " + dstRegion);
+            setPhase(I18n.t("Creando el bucket destino ") + dstBucket + I18n.t(" en ") + dstRegion);
             try {
                 os.createBucket(dstRegion, dstCompartmentId, dstBucket, storageTier);
             } catch (BmcException e) {
                 if (e.getStatusCode() != 409) { // 409: ya existe (p. ej. reintento)
                     throw e;
                 }
-                log("El bucket destino ya existía; se continúa");
+                log(I18n.t("El bucket destino ya existía; se continúa"));
             }
         }
-        setPhase(move ? "Moviendo objetos (copia verificada + eliminación del origen)" : "Copiando objetos del lado del servidor");
+        setPhase(move ? I18n.t("Moviendo objetos (copia verificada + eliminación del origen)") : I18n.t("Copiando objetos del lado del servidor"));
     }
 
     @Override
     protected void finish() {
         if (!move || !deleteSourceBucket) {
-            setPhase("Terminado");
+            setPhase(I18n.t("Terminado"));
             return;
         }
         if (errors() > 0) {
-            setPhase("No se elimina el bucket origen: hubo " + errors() + " errores");
+            setPhase(I18n.t("No se elimina el bucket origen: hubo ") + errors() + I18n.t(" errores"));
             return;
         }
-        setPhase("Eliminando el bucket origen " + srcBucket);
+        setPhase(I18n.t("Eliminando el bucket origen ") + srcBucket);
         if (os.anyUnder(srcRegion, srcBucket, null)) {
-            setPhase("El bucket origen no quedó vacío (¿objetos nuevos o versiones?); no se elimina");
+            setPhase(I18n.t("El bucket origen no quedó vacío (¿objetos nuevos o versiones?); no se elimina"));
             return;
         }
         try {
             os.deleteBucket(srcRegion, srcBucket);
-            setPhase("Terminado · bucket origen eliminado");
+            setPhase(I18n.t("Terminado · bucket origen eliminado"));
         } catch (BmcException e) {
-            setPhase("No se pudo eliminar el bucket origen: " + e.getServiceCode() + " (" + e.getStatusCode() + ")");
+            setPhase(I18n.t("No se pudo eliminar el bucket origen: ") + e.getServiceCode() + " (" + e.getStatusCode() + ")");
         }
     }
 }

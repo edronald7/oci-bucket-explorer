@@ -1,5 +1,6 @@
 package io.github.edronald7.ocibe.ui;
 
+import io.github.edronald7.ocibe.core.i18n.I18n;
 import io.github.edronald7.ocibe.core.oci.DeltaService;
 import io.github.edronald7.ocibe.core.oci.Entry;
 import javafx.application.Platform;
@@ -39,7 +40,7 @@ final class DetailsPane {
         root.setPrefWidth(300);
         root.setMinWidth(260);
         title.setWrapText(true);
-        VBox head = new VBox(6, Fx.label("DETALLES", "section-title"), title);
+        VBox head = new VBox(6, Fx.label(I18n.t("DETALLES"), "section-title"), title);
         head.setPadding(new Insets(16));
         head.setStyle("-fx-border-color: transparent transparent -c-soft transparent;");
         body.setPadding(new Insets(16));
@@ -69,7 +70,7 @@ final class DetailsPane {
         body.getChildren().clear();
         if (main.bucket == null) {
             title.setText("");
-            body.getChildren().add(Fx.label("Elige un bucket para empezar.", "muted"));
+            body.getChildren().add(Fx.label(I18n.t("Elige un bucket para empezar."), "muted"));
             return;
         }
         if (sel.isEmpty()) {
@@ -87,14 +88,14 @@ final class DetailsPane {
 
     private void showCurrentFolder() {
         title.setText(main.prefix.isEmpty() ? main.bucket + "/" : main.prefix);
-        body.getChildren().add(grid("Ubicación", "Carpeta actual", "Bucket", main.bucket, "Región", main.region));
-        body.getChildren().add(Fx.label("Selecciona un elemento para ver sus detalles. Doble clic abre carpetas y archivos.", "muted", "small"));
+        body.getChildren().add(grid(I18n.t("Ubicación"), I18n.t("Carpeta actual"), "Bucket", main.bucket, I18n.t("Región"), main.region));
+        body.getChildren().add(Fx.label(I18n.t("Selecciona un elemento para ver sus detalles. Doble clic abre carpetas y archivos."), "muted", "small"));
         body.getChildren().get(1).setStyle("-fx-wrap-text: true;");
         body.getChildren().add(actions(false, null));
         if (main.prefix.isEmpty()) {
-            Button rep = wide("Replicar o mover este bucket…", Icons.MOVE);
+            Button rep = wide(I18n.t("Replicar o mover este bucket…"), Icons.MOVE);
             rep.setOnAction(e -> main.replicateBucket(main.bucket));
-            Label hint = Fx.label("Copia completa a otra región o compartment, con estimación de duración y progreso.", "muted", "small");
+            Label hint = Fx.label(I18n.t("Copia completa a otra región o compartment, con estimación de duración y progreso."), "muted", "small");
             hint.setWrapText(true);
             body.getChildren().add(new VBox(6, rep, hint));
         }
@@ -104,14 +105,14 @@ final class DetailsPane {
         long files = sel.stream().filter(e -> !e.isFolder()).count();
         long folders = sel.size() - files;
         long bytes = sel.stream().filter(e -> !e.isFolder()).mapToLong(Entry::size).sum();
-        title.setText(sel.size() + " elementos seleccionados");
-        body.getChildren().add(grid("Archivos", Fx.num(files), "Carpetas", Fx.num(folders),
-                "Tamaño", folders > 0 ? Fx.bytes(bytes) + " + carpetas" : Fx.bytes(bytes)));
-        Button copy = wide("Copiar a…", Icons.COPY);
+        title.setText(sel.size() + I18n.t(" elementos seleccionados"));
+        body.getChildren().add(grid(I18n.t("Archivos"), Fx.num(files), I18n.t("Carpetas"), Fx.num(folders),
+                I18n.t("Tamaño"), folders > 0 ? Fx.bytes(bytes) + I18n.t(" + carpetas") : Fx.bytes(bytes)));
+        Button copy = wide(I18n.t("Copiar a…"), Icons.COPY);
         copy.setOnAction(e -> main.copyMove(false));
-        Button move = wide("Mover a…", Icons.MOVE);
+        Button move = wide(I18n.t("Mover a…"), Icons.MOVE);
         move.setOnAction(e -> main.copyMove(true));
-        Button del = wide("Eliminar…", Icons.TRASH);
+        Button del = wide(I18n.t("Eliminar…"), Icons.TRASH);
         del.getStyleClass().setAll("button", "btn-ghost-danger");
         del.setOnAction(e -> main.delete());
         body.getChildren().addAll(new VBox(6, copy, move, del), actions(true, null));
@@ -120,33 +121,33 @@ final class DetailsPane {
     private void showFile(Entry e) {
         title.setText(e.name());
         long max = main.ctx().settings().maxPreviewBytes();
-        body.getChildren().add(grid("Tipo", e.typeLabel(), "Tamaño", Fx.bytes(e.size()), "Modificado", Fx.date(e.modified()),
-                "Clase", e.storageTier() == null ? "—" : e.storageTier()));
+        body.getChildren().add(grid(I18n.t("Tipo"), e.typeLabel(), I18n.t("Tamaño"), Fx.bytes(e.size()), I18n.t("Modificado"), Fx.date(e.modified()),
+                I18n.t("Clase"), e.storageTier() == null ? "—" : e.storageTier()));
 
         Entry.Kind k = e.kind();
         boolean archived = e.storageTier() != null && e.storageTier().equalsIgnoreCase("Archive");
         if (archived) {
-            body.getChildren().add(Fx.note("Objeto en Archive: hay que restaurarlo antes de poder leerlo.", "warn"));
+            body.getChildren().add(Fx.note(I18n.t("Objeto en Archive: hay que restaurarlo antes de poder leerlo."), "warn"));
         } else if (k != Entry.Kind.OTHER && e.size() <= max) {
-            Button open = Fx.button("Abrir vista previa", "btn-primary");
+            Button open = Fx.button(I18n.t("Abrir vista previa"), "btn-primary");
             open.setGraphic(Icons.stroke(Icons.EYE, 15, Color.WHITE));
             open.setMaxWidth(Double.MAX_VALUE);
             open.setOnAction(ev -> main.preview(e));
-            Label note = Fx.label("Se descargará a temp/ (" + Fx.bytes(e.size()) + ") solo para verlo. Se borra al cerrar la app y nunca se sube a ningún sitio.", "muted", "small");
+            Label note = Fx.label(I18n.t("Se descargará a temp/ (") + Fx.bytes(e.size()) + I18n.t(") solo para verlo. Se borra al cerrar la app y nunca se sube a ningún sitio."), "muted", "small");
             note.setWrapText(true);
             body.getChildren().add(new VBox(8, open, note));
         } else if (k == Entry.Kind.PARQUET) {
-            Button meta = Fx.button("Ver esquema y metadata", "btn-outline-accent");
+            Button meta = Fx.button(I18n.t("Ver esquema y metadata"), "btn-outline-accent");
             meta.setMaxWidth(Double.MAX_VALUE);
             meta.setOnAction(ev -> main.preview(e));
             body.getChildren().add(new VBox(8,
-                    Fx.note("Supera el límite de " + main.ctx().settings().maxPreviewMb + " MB para vista previa. Puedes ver su esquema y metadata leyendo solo el footer del parquet (unos KB).", "warn"),
+                    Fx.note(I18n.t("Supera el límite de ") + main.ctx().settings().maxPreviewMb + I18n.t(" MB para vista previa. Puedes ver su esquema y metadata leyendo solo el footer del parquet (unos KB)."), "warn"),
                     meta));
         } else if (k != Entry.Kind.OTHER) {
-            body.getChildren().add(Fx.note("Supera el límite de " + main.ctx().settings().maxPreviewMb
-                    + " MB para vista previa. Puedes cambiar el límite en Configuración o descargarlo.", "warn"));
+            body.getChildren().add(Fx.note(I18n.t("Supera el límite de ") + main.ctx().settings().maxPreviewMb
+                    + I18n.t(" MB para vista previa. Puedes cambiar el límite en Configuración o descargarlo."), "warn"));
         } else {
-            body.getChildren().add(Fx.label("Formato sin vista previa. Formatos soportados: parquet, csv, csv.gz, txt, txt.gz, log, json.", "muted", "small"));
+            body.getChildren().add(Fx.label(I18n.t("Formato sin vista previa. Formatos soportados: parquet, csv, csv.gz, txt, txt.gz, log, json."), "muted", "small"));
             ((Label) body.getChildren().get(body.getChildren().size() - 1)).setWrapText(true);
         }
         body.getChildren().add(actions(true, e));
@@ -154,9 +155,9 @@ final class DetailsPane {
 
     private void showFolder(Entry e) {
         title.setText(e.name());
-        body.getChildren().add(grid("Tipo", e.typeLabel(), "Ruta", e.key()));
+        body.getChildren().add(grid(I18n.t("Tipo"), e.typeLabel(), I18n.t("Ruta"), e.key()));
 
-        Button open = wide("Abrir carpeta", Icons.FOLDER);
+        Button open = wide(I18n.t("Abrir carpeta"), Icons.FOLDER);
         open.setOnAction(ev -> main.openFolder(e.key()));
         body.getChildren().add(open);
 
@@ -178,19 +179,19 @@ final class DetailsPane {
     private Node sizeBlock(Entry e) {
         SizeResult cached = sizeCache.get(main.bucket + "/" + e.key());
         if (cached != null) {
-            return grid("Objetos", Fx.num(cached.objects()), "Tamaño total", Fx.bytes(cached.bytes()));
+            return grid(I18n.t("Objetos"), Fx.num(cached.objects()), I18n.t("Tamaño total"), Fx.bytes(cached.bytes()));
         }
-        Label txt = Fx.label("El tamaño y el número de objetos no se calculan automáticamente: habría que recorrer todo el prefijo.", "muted", "small");
+        Label txt = Fx.label(I18n.t("El tamaño y el número de objetos no se calculan automáticamente: habría que recorrer todo el prefijo."), "muted", "small");
         txt.setWrapText(true);
-        Button calc = wide("Calcular tamaño (en segundo plano)", Icons.REFRESH);
+        Button calc = wide(I18n.t("Calcular tamaño (en segundo plano)"), Icons.REFRESH);
         VBox box = new VBox(8, txt, calc);
         calc.setOnAction(ev -> {
             AtomicBoolean cancel = new AtomicBoolean();
             sizeCancel = cancel;
             AtomicLong n = new AtomicLong();
             AtomicLong bytes = new AtomicLong();
-            Label progress = Fx.label("Contando…", "small");
-            Button stop = Fx.button("Cancelar", "small-btn");
+            Label progress = Fx.label(I18n.t("Contando…"), "small");
+            Button stop = Fx.button(I18n.t("Cancelar"), "small-btn");
             stop.setOnAction(x -> cancel.set(true));
             box.getChildren().setAll(Fx.row(8, progress, Fx.spacer(), stop));
             String r = main.region;
@@ -204,7 +205,7 @@ final class DetailsPane {
                     long now = System.currentTimeMillis();
                     if (now - lastUi.get() > 250) {
                         lastUi.set(now);
-                        Platform.runLater(() -> progress.setText("Contando… " + Fx.num(n.get()) + " objetos · " + Fx.bytes(bytes.get())));
+                        Platform.runLater(() -> progress.setText(I18n.t("Contando… ") + Fx.num(n.get()) + I18n.t(" objetos · ") + Fx.bytes(bytes.get())));
                     }
                     return true;
                 });
@@ -212,13 +213,13 @@ final class DetailsPane {
             }, done -> {
                 if (done) {
                     sizeCache.put(key, new SizeResult(n.get(), bytes.get()));
-                    box.getChildren().setAll(grid("Objetos", Fx.num(n.get()), "Tamaño total", Fx.bytes(bytes.get())));
+                    box.getChildren().setAll(grid(I18n.t("Objetos"), Fx.num(n.get()), I18n.t("Tamaño total"), Fx.bytes(bytes.get())));
                 } else {
                     box.getChildren().setAll(txt, calc);
                 }
             }, err -> {
                 box.getChildren().setAll(txt, calc);
-                Fx.error(main.stage(), "No se pudo calcular el tamaño", err);
+                Fx.error(main.stage(), I18n.t("No se pudo calcular el tamaño"), err);
             });
         });
         return box;
@@ -227,11 +228,11 @@ final class DetailsPane {
     private Node deltaCard(Entry e) {
         VBox card = new VBox(10);
         card.getStyleClass().addAll("card", "card-delta");
-        Label head = Fx.label("Tabla Delta detectada", "bold");
+        Label head = Fx.label(I18n.t("Tabla Delta detectada"), "bold");
         head.setStyle("-fx-text-fill: -c-delta-text;");
         head.setGraphic(Fx.badge("DELTA", "badge-delta"));
-        Label loading = Fx.label("Leyendo _delta_log…", "muted", "small");
-        Button history = Fx.button("Ver historial de versiones");
+        Label loading = Fx.label(I18n.t("Leyendo _delta_log…"), "muted", "small");
+        Button history = Fx.button(I18n.t("Ver historial de versiones"));
         history.setStyle("-fx-border-color: -c-delta; -fx-text-fill: -c-delta-text; -fx-font-weight: bold;");
         history.setMaxWidth(Double.MAX_VALUE);
         String r = main.region;
@@ -240,14 +241,14 @@ final class DetailsPane {
         card.getChildren().addAll(head, loading, history);
         Fx.run(() -> main.ctx().delta().info(r, b, e.key()), (DeltaService.DeltaInfo info) -> {
             if (info.version() < 0) {
-                card.getChildren().set(1, Fx.label("Sin commits legibles en _delta_log", "muted", "small"));
+                card.getChildren().set(1, Fx.label(I18n.t("Sin commits legibles en _delta_log"), "muted", "small"));
                 return;
             }
             DeltaService.Commit c = info.lastCommit();
-            card.getChildren().set(1, grid("Versión", Fx.num(info.version()),
-                    "Último commit", c == null ? "—" : Fx.date(c.timestamp()),
-                    "Operación", c == null ? "—" : c.operation()));
-        }, err -> card.getChildren().set(1, Fx.label("No se pudo leer el log: " + Fx.message(err), "danger-text", "small")));
+            card.getChildren().set(1, grid(I18n.t("Versión"), Fx.num(info.version()),
+                    I18n.t("Último commit"), c == null ? "—" : Fx.date(c.timestamp()),
+                    I18n.t("Operación"), c == null ? "—" : c.operation()));
+        }, err -> card.getChildren().set(1, Fx.label(I18n.t("No se pudo leer el log: ") + Fx.message(err), "danger-text", "small")));
         return card;
     }
 
@@ -256,16 +257,16 @@ final class DetailsPane {
     private Node actions(boolean selection, Entry file) {
         VBox v = new VBox(2);
         v.setStyle("-fx-border-color: -c-soft transparent transparent transparent; -fx-padding: 12 0 0 0;");
-        Button uri = link("Copiar URI oci://", Icons.COPY);
+        Button uri = link(I18n.t("Copiar URI oci://"), Icons.COPY);
         uri.setOnAction(e -> main.copyUris());
         v.getChildren().add(uri);
         if (file != null) {
-            Button par = link("Crear enlace pre-autenticado (PAR)…", Icons.LINK);
+            Button par = link(I18n.t("Crear enlace pre-autenticado (PAR)…"), Icons.LINK);
             par.setOnAction(e -> main.createPar(file));
             v.getChildren().add(par);
         }
         if (selection) {
-            Button dl = link("Descargar a…", Icons.DOWNLOAD);
+            Button dl = link(I18n.t("Descargar a…"), Icons.DOWNLOAD);
             dl.setOnAction(e -> main.download(main.selected()));
             v.getChildren().add(dl);
         }

@@ -1,5 +1,6 @@
 package io.github.edronald7.ocibe.core.preview;
 
+import io.github.edronald7.ocibe.core.i18n.I18n;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -37,7 +38,7 @@ public final class TempManager {
         String safeBucket = bucket.replaceAll("[^A-Za-z0-9._-]", "_");
         Path p = dir.resolve(safeBucket + "__" + Integer.toHexString(key.hashCode()) + "__" + name).normalize();
         if (!p.startsWith(dir)) {
-            throw new IOException("Nombre de archivo no válido: " + key);
+            throw new IOException(I18n.t("Nombre de archivo no válido: ") + key);
         }
         return p;
     }

@@ -30,10 +30,10 @@ Los binarios se publican en **[GitHub Releases](https://github.com/edronald7/oci
 
 | Sistema | Archivo | Tipo |
 |---|---|---|
-| macOS · Apple Silicon (M1–M4) | [`OCI-Bucket-Explorer-1.0.0-macos-arm64.dmg`](https://github.com/edronald7/oci-bucket-explorer/releases/latest/download/OCI-Bucket-Explorer-1.0.0-macos-arm64.dmg) | Instalador `.dmg` (178 MB) |
-| macOS · Intel | `OCI-Bucket-Explorer-1.0.0-macos-x64.dmg` | Instalador `.dmg`, generado por GitHub Actions |
-| Windows 10/11 · x64 | [`OCI-Bucket-Explorer-1.0.0-windows-x64.zip`](https://github.com/edronald7/oci-bucket-explorer/releases/latest/download/OCI-Bucket-Explorer-1.0.0-windows-x64.zip) | Portable `.zip` (136 MB), sin instalación |
-| Windows 10/11 · x64 | `OCI-Bucket-Explorer-1.0.0-windows-x64.msi` | Instalador `.msi`, generado por GitHub Actions |
+| macOS · Apple Silicon (M1–M4) | [`OCI-Bucket-Explorer-1.1.0-macos-arm64.dmg`](https://github.com/edronald7/oci-bucket-explorer/releases/latest/download/OCI-Bucket-Explorer-1.1.0-macos-arm64.dmg) | Instalador `.dmg` |
+| macOS · Intel | [`OCI-Bucket-Explorer-1.1.0-macos-x64.dmg`](https://github.com/edronald7/oci-bucket-explorer/releases/latest/download/OCI-Bucket-Explorer-1.1.0-macos-x64.dmg) | Instalador `.dmg` |
+| Windows 10/11 · x64 | [`OCI-Bucket-Explorer-1.1.0-windows-x64.msi`](https://github.com/edronald7/oci-bucket-explorer/releases/latest/download/OCI-Bucket-Explorer-1.1.0-windows-x64.msi) | Instalador `.msi` (por usuario, sin permisos de administrador) |
+| Windows 10/11 · x64 | [`OCI-Bucket-Explorer-1.1.0-windows-x64.zip`](https://github.com/edronald7/oci-bucket-explorer/releases/latest/download/OCI-Bucket-Explorer-1.1.0-windows-x64.zip) | Portable `.zip`, sin instalación |
 | Cualquiera con Java 21 | `oci-bucket-explorer.jar` | `java -jar oci-bucket-explorer.jar` |
 
 Junto a los binarios va `SHA256SUMS.txt` para verificar las descargas: `shasum -a 256 -c SHA256SUMS.txt`.
@@ -71,7 +71,11 @@ Para probar con otra configuración sin tocar la real: `-Docibe.settings=/ruta/s
 | `WIN_JDK_TAG='jdk-21.0.6+7' packaging/package-windows-portable.sh` | macOS/Linux | `.zip` portable de Windows: runtime armado con `jlink` y el JDK de Windows (checksum verificado) |
 | Etiqueta `vX.Y.Z` en GitHub | GitHub Actions | `.dmg` arm64 y x64, `.msi`, `.zip` portable de Windows y `SHA256SUMS.txt` publicados en Releases ([release.yml](.github/workflows/release.yml)) |
 
-Para publicar una versión: sube `version` en `pom.xml`, haz commit y luego `git tag v1.0.0 && git push --tags`.
+Para publicar una versión: sube `version` en `pom.xml` y los nombres de la tabla de descargas, anota los cambios en [CHANGELOG.md](CHANGELOG.md), haz commit y luego `git tag vX.Y.Z && git push origin vX.Y.Z`.
+
+## Idioma
+
+Español (por defecto) e inglés. La primera vez se detecta el idioma del sistema operativo, y el asistente muestra un selector *Idioma / Language* desde la primera pantalla; también está en Preferencias, antes de Tema. Los textos de la interfaz se escriben en español en el código y se traducen con `I18n.t(...)` desde `src/main/resources/io/github/edronald7/ocibe/i18n/en.properties`.
 
 ## Apariencia
 
@@ -99,7 +103,7 @@ compartment.b2c-prod = ocid1.compartment.oc1..bbbb
 
 - **Compartments:** se agregan con **alias + OCID**. OCI solo identifica compartments por OCID; el alias es el nombre que ves en la app. No se necesita permiso para listar compartments: basta con tener acceso a los buckets de los que agregues. "Verificar acceso" lo comprueba listando sus buckets.
 - **Buscar en OCI:** si tu usuario sí puede listar compartments, el asistente los ofrece con su ruta completa (`DATALAKE-PROD / B2B`), porque suele haber nombres repetidos.
-- **`settings.json`:** guarda solo preferencias (temp, tamaños, hilos, favoritos).
+- **`settings.json`:** guarda solo preferencias: temp, tamaño máximo de vista previa, carga del árbol y de la lista (por carga y tope de peticiones), hilos, idioma, tema y favoritos.
 - **Asistente:** si ya existe `config.ini`, no aparece al iniciar.
 
 ## Cómo está organizado
@@ -114,7 +118,8 @@ compartment.b2c-prod = ocid1.compartment.oc1..bbbb
 
 ### Decisiones clave
 
-- **Nunca se recorre más de un nivel al navegar.** `ListObjects` usa `delimiter="/"` y páginas de 1.000 (configurable), con el botón "Cargar más". El filtro por prefijo lo resuelve el servidor. El árbol lateral carga las subcarpetas por partes, con un tope.
+- **Nunca se recorre más de un nivel al navegar.** `ListObjects` usa `delimiter="/"`, así que el resultado es solo el nivel actual. Pero OCI aplica el `limit` a los objetos que recorre, no a las carpetas: cuando el `nextStartWith` cae dentro de una carpeta ya listada, se salta su contenido. La carga es **progresiva** (los elementos aparecen mientras llegan) y se detiene al juntar los de una carga o al llegar al tope de peticiones: **árbol** 10 carpetas / 15 peticiones con "Mostrar más…", **lista** 25 elementos / 30 peticiones con "Cargar más…". Los cuatro valores se configuran en Preferencias.
+- **Dos filtros por prefijo, independientes** (se aplican con *Aplicar* o Enter; OCI solo recorre lo que empieza por el prefijo): en el **árbol**, `Filtro por prefijo: [____] Aplicar ✕`, siempre visible y **fijo sobre las carpetas de la raíz del bucket**; se conserva al navegar y se quita con la ✕ o al cambiar de bucket. En la **lista**, una fila compacta debajo de Copiar/Mover… que aparece cuando la carpeta tiene más elementos por cargar y se quita al cambiar de carpeta.
 - **Lo costoso se pide explícitamente.** El tamaño de una carpeta se calcula solo con el botón "Calcular". Copiar, mover o eliminar carpetas cuenta los objetos antes de ejecutar y luego va a la cola de tareas.
 - **Copiar es del lado del servidor** (`CopyObject` + work request): los datos no pasan por tu equipo. **Mover** es copiar y eliminar el origen solo después de confirmar la copia. Dentro del mismo bucket, mover y renombrar usan `RenameObject`, que solo cambia metadatos y es mucho más rápido.
 - **Tablas Delta:** se detectan con una petición `limit=1` a `_delta_log/` por carpeta. La versión y el historial se leen del checkpoint y de los JSON de commit, sin tocar los datos.
@@ -127,7 +132,7 @@ compartment.b2c-prod = ocid1.compartment.oc1..bbbb
 | Atajo | Acción |
 |---|---|
 | `Ctrl/Cmd+L` | Enfocar la barra de ruta (acepta `oci://bucket@ns/prefijo/`) |
-| `Ctrl/Cmd+F` | Enfocar el filtro por prefijo |
+| `Ctrl/Cmd+F` | Mostrar y enfocar el filtro por prefijo de la lista |
 | `Enter` / doble clic | Abrir carpeta o vista previa |
 | `Backspace` o `Cmd+↑` | Subir un nivel |
 | `Espacio` | Vista previa |
@@ -143,9 +148,18 @@ compartment.b2c-prod = ocid1.compartment.oc1..bbbb
 mvn test
 ```
 
-Cubren rutas `oci://`, tipos de archivo, mapeo de claves al copiar o renombrar, detección de CSV (separador, decimal, encoding, gzip), DuckDB (datos, esquema, metadata, SQL, exportar) y la lectura de metadata con solo el footer.
+Cubren:
 
-`src/test/.../ui/SnapshotRunner` es una herramienta de desarrollo: abre pantallas con datos locales y guarda capturas PNG (`viewer`, `csv`, `tasks`, `exit`, `wizard`, `main`).
+- Rutas `oci://` y tipos de archivo.
+- Paginación por nivel saltando carpetas grandes.
+- Mapeo de claves al copiar, renombrar y replicar, y la estimación de duración.
+- Detección de CSV (separador, decimal, encoding, gzip).
+- DuckDB (datos, esquema, metadata, SQL, exportar) y la metadata leída solo del footer.
+- `config.ini` (lectura, escritura conservando comentarios y migración).
+- Diagnóstico de credenciales.
+- Traducciones al inglés.
+
+`src/test/.../ui/SnapshotRunner` es una herramienta de desarrollo, no una prueba automática. Abre pantallas (`main`, `wizard`, `viewer`, `csv`, `tasks`, `progress`, `replicate`, `addcomp`, `about`, `exit`), ejecuta un guion (`click:`, `tab:`, `uri:`, `treefilter:`, `listfilter:`, `theme:`, `shot:`) y guarda capturas PNG.
 
 ## Soporte y licencia
 

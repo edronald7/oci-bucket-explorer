@@ -1,5 +1,6 @@
 package io.github.edronald7.ocibe.ui;
 
+import io.github.edronald7.ocibe.core.i18n.I18n;
 import com.oracle.bmc.model.BmcException;
 import io.github.edronald7.ocibe.core.oci.Entry;
 import io.github.edronald7.ocibe.core.oci.LevelPage;
@@ -121,26 +122,40 @@ public final class MainWindow {
     private final ComboBox<Settings.CompartmentRef> compBox = new ComboBox<>();
     private final Button tasksBtn = new Button();
     private final TextField uriField = new TextField();
-    private final TextField filterField = new TextField();
-    private final Button backBtn = iconButton(Icons.BACK, "Atrás");
-    private final Button fwdBtn = iconButton(Icons.FORWARD, "Adelante");
-    private final Button upBtn = iconButton(Icons.UP, "Subir un nivel");
-    private final Button newFolderBtn = toolButton("Nueva carpeta", Icons.NEW_FOLDER, false);
-    private final Button uploadBtn = toolButton("Subir", Icons.UPLOAD, false);
+    /** Filtro temporal por prefijo (debajo de ÁRBOL): acota el escaneo de la carpeta actual en el árbol y en la lista. */
+    // Filtro del ÁRBOL: fijo sobre el primer nivel (carpetas de la raíz del bucket); se conserva al navegar y se
+    // quita con la ✕ o al cambiar de bucket. Se aplica con «Aplicar».
+    private final TextField treeFilterField = new TextField();
+    private final HBox treeFilterBox = new HBox(4);
+    private String treeFilter = "";
+    private int treeMoreClicks;
+    private final Button treeFilterClear = new Button();
+    private String treeBucket;
+    // Filtro de la LISTA: oculto hasta pulsar «Cargar más» más de 3 veces; solo filtra la lista central.
+    private final TextField listFilterField = new TextField();
+    private final Label listFilterMsg = Fx.label("", "filter-row-msg");
+    private final HBox listFilterBar = new HBox(6);
+
+    private final Map<String, FolderItem> treeNodes = new HashMap<>();
+    private final Button backBtn = iconButton(Icons.BACK, I18n.t("Atrás"));
+    private final Button fwdBtn = iconButton(Icons.FORWARD, I18n.t("Adelante"));
+    private final Button upBtn = iconButton(Icons.UP, I18n.t("Subir un nivel"));
+    private final Button newFolderBtn = toolButton(I18n.t("Nueva carpeta"), Icons.NEW_FOLDER, false);
+    private final Button uploadBtn = toolButton(I18n.t("Subir"), Icons.UPLOAD, false);
     private final VBox favBox = new VBox(2);
     private final VBox bucketBox = new VBox(2);
     private final TreeView<FolderNode> tree = new TreeView<>();
-    private final Label treeTitle = Fx.label("ÁRBOL", "section-title");
+    private final Label treeTitle = Fx.label(I18n.t("ÁRBOL"), "section-title");
     private final HBox crumbs = new HBox(2);
     private final Label countLabel = Fx.label("", "muted", "small");
     private final TableView<Entry> table = new TableView<>(items);
     private final Label footerLabel = Fx.label("", "muted", "small");
-    private final Button loadMoreBtn = Fx.button("Cargar más", "btn-outline-accent");
-    private final Label loadMoreHint = Fx.label("o usa el filtro por prefijo para ir directo", "muted", "small");
-    private final Label dropzone = Fx.label("Arrastra archivos aquí para subirlos a esta carpeta", "dropzone");
-    private final Label tableEmpty = Fx.label("Selecciona un bucket a la izquierda", "muted");
+    private final Button loadMoreBtn = Fx.button(I18n.t("Cargar más…"), "btn-outline-accent");
+    private final Label loadMoreHint = Fx.label(I18n.t("o filtra por prefijo (arriba) para ir directo"), "muted", "small");
+    private final Label dropzone = Fx.label(I18n.t("Arrastra archivos aquí para subirlos a esta carpeta"), "dropzone");
+    private final Label tableEmpty = Fx.label(I18n.t("Selecciona un bucket a la izquierda"), "muted");
     private final Circle connDot = new Circle(4, Color.web("#8A939C"));
-    private final Label statusConn = new Label("Sin conexión");
+    private final Label statusConn = new Label(I18n.t("Sin conexión"));
     private final Label statusList = new Label("");
     private final Label statusTemp = new Label("");
     private DetailsPane details;
@@ -178,7 +193,7 @@ public final class MainWindow {
             @Override
             public void changed(javafx.beans.value.ObservableValue<? extends Number> o, Number a, Number w) {
                 if (w.doubleValue() > 0) {
-                    body.setDividerPositions(260 / w.doubleValue(), 1 - 300 / w.doubleValue());
+                    body.setDividerPositions(280 / w.doubleValue(), 1 - 300 / w.doubleValue());
                     body.widthProperty().removeListener(this);
                 }
             }
@@ -247,22 +262,22 @@ public final class MainWindow {
             }
         });
         compBox.setPrefWidth(200);
-        Button addComp = iconButton(Icons.PLUS, "Agregar compartment (alias + OCID)");
+        Button addComp = iconButton(Icons.PLUS, I18n.t("Agregar compartment (alias + OCID)"));
         addComp.setOnAction(e -> addCompartment());
 
         tasksBtn.getStyleClass().addAll("pill", "pill-idle");
         tasksBtn.setGraphic(Icons.stroke(Icons.SPINNER, 14, Color.web("#174AA6"), 2.5));
-        tasksBtn.setText("Tareas");
+        tasksBtn.setText(I18n.t("Tareas"));
         tasksBtn.setOnAction(e -> openTasks());
 
-        Button themeBtn = iconButton(Icons.AUTO_THEME, "Tema");
+        Button themeBtn = iconButton(Icons.AUTO_THEME, I18n.t("Tema"));
         themeLook = () -> {
             Theme.Mode m = Theme.mode();
             String icon = m == Theme.Mode.SYSTEM ? Icons.AUTO_THEME : m == Theme.Mode.DARK ? Icons.MOON : Icons.SUN;
             themeBtn.setGraphic(Icons.stroke(icon, 16, Color.web("#59636E")));
-            String detail = m == Theme.Mode.SYSTEM ? " (ahora " + (Theme.isDark() ? "oscuro" : "claro") + ")" : "";
-            themeBtn.getTooltip().setText("Tema: " + m.label() + detail + " · clic para cambiar");
-            themeBtn.setAccessibleText("Tema: " + m.label());
+            String detail = m == Theme.Mode.SYSTEM ? I18n.t(" (ahora ") + (Theme.isDark() ? "oscuro" : "claro") + ")" : "";
+            themeBtn.getTooltip().setText(I18n.t("Tema: ") + m.label() + detail + I18n.t(" · clic para cambiar"));
+            themeBtn.setAccessibleText(I18n.t("Tema: ") + m.label());
         };
         themeBtn.setOnAction(e -> {
             Theme.setMode(Theme.mode().next());
@@ -272,15 +287,15 @@ public final class MainWindow {
         });
         Theme.darkProperty().addListener((o, a, b) -> themeLook.run());
         themeLook.run();
-        Button aboutBtn = iconButton(Icons.INFO, "Acerca de · soporte y código fuente");
+        Button aboutBtn = iconButton(Icons.INFO, I18n.t("Acerca de · soporte y código fuente"));
         aboutBtn.setOnAction(e -> new AboutDialog(ctx, stage).showAndWait());
-        Button settingsBtn = iconButton(Icons.GEAR, "Configuración");
+        Button settingsBtn = iconButton(Icons.GEAR, I18n.t("Configuración"));
         settingsBtn.setOnAction(e -> openSettings());
-        Button exitBtn = iconButton(Icons.POWER, "Salir");
+        Button exitBtn = iconButton(Icons.POWER, I18n.t("Salir"));
         exitBtn.setOnAction(e -> requestExit());
 
         h.getChildren().addAll(title, sep,
-                labeled("Perfil", profileBox), labeled("Región", regionBox), labeled("Compartment", compBox), addComp,
+                labeled(I18n.t("Perfil"), profileBox), labeled(I18n.t("Región"), regionBox), labeled("Compartment", compBox), addComp,
                 Fx.spacer(), tasksBtn, themeBtn, aboutBtn, settingsBtn, exitBtn);
         return h;
     }
@@ -297,40 +312,23 @@ public final class MainWindow {
         backBtn.setOnAction(e -> goBack());
         fwdBtn.setOnAction(e -> goForward());
         upBtn.setOnAction(e -> goUp());
-        Button refresh = iconButton(Icons.REFRESH, "Actualizar nivel (F5)");
+        Button refresh = iconButton(Icons.REFRESH, I18n.t("Actualizar nivel (F5)"));
         refresh.setOnAction(e -> loadLevel(false));
 
-        Label ruta = Fx.label("RUTA", "section-title");
+        Label ruta = Fx.label(I18n.t("RUTA"), "section-title");
         uriField.getStyleClass().add("mono");
         uriField.setPromptText("oci://bucket@namespace/prefijo/");
         uriField.setOnAction(e -> goToUri(uriField.getText()));
         HBox.setHgrow(uriField, Priority.ALWAYS);
-        Button copy = Fx.button("Copiar", "small-btn");
-        copy.setTooltip(new Tooltip("Copiar URI"));
+        Button copy = Fx.button(I18n.t("Copiar"), "small-btn");
+        copy.setTooltip(new Tooltip(I18n.t("Copiar URI")));
         copy.setOnAction(e -> Fx.copy(uriField.getText()));
         HBox path = Fx.row(8, ruta, uriField, copy);
         path.getStyleClass().add("path-box");
         HBox.setHgrow(path, Priority.ALWAYS);
         HBox.setMargin(path, new Insets(0, 0, 0, 4));
 
-        filterField.setPromptText("Filtrar por prefijo, ej. dt=2025-11");
-        filterField.setAccessibleText("Filtrar por prefijo");
-        HBox.setHgrow(filterField, Priority.ALWAYS);
-        PauseTransition debounce = new PauseTransition(Duration.millis(450));
-        debounce.setOnFinished(e -> applyFilter());
-        filterField.textProperty().addListener((o, a, b) -> debounce.playFromStart());
-        filterField.setOnAction(e -> {
-            debounce.stop();
-            applyFilter();
-        });
-        Label server = Fx.badge("SERVIDOR", "badge-server");
-        Tooltip.install(server, new Tooltip("El filtro se resuelve en OCI: solo se listan los nombres que empiezan así"));
-        HBox search = Fx.row(8, Icons.stroke(Icons.SEARCH, 14, Color.web("#59636E")), filterField, server);
-        search.getStyleClass().add("search-box");
-        search.setPrefWidth(300);
-        search.setMinWidth(220);
-
-        h.getChildren().addAll(backBtn, fwdBtn, upBtn, refresh, path, search);
+        h.getChildren().addAll(backBtn, fwdBtn, upBtn, refresh, path);
         updateNavButtons();
         return h;
     }
@@ -339,12 +337,12 @@ public final class MainWindow {
         VBox side = new VBox(18);
         side.getStyleClass().add("sidebar");
         side.setPadding(new Insets(14, 10, 14, 10));
-        side.setPrefWidth(252);
+        side.setPrefWidth(280);
         side.setMinWidth(220);
 
-        Button addFav = iconButton(Icons.PLUS, "Añadir ruta actual a favoritos (Ctrl+D)");
+        Button addFav = iconButton(Icons.PLUS, I18n.t("Añadir ruta actual a favoritos (Ctrl+D)"));
         addFav.setOnAction(e -> addFavorite());
-        HBox favHead = Fx.row(0, Fx.label("FAVORITOS", "section-title"), Fx.spacer(), addFav);
+        HBox favHead = Fx.row(0, Fx.label(I18n.t("FAVORITOS"), "section-title"), Fx.spacer(), addFav);
         favHead.setPadding(new Insets(0, 0, 0, 8));
         VBox favSection = new VBox(2, favHead, favBox);
 
@@ -354,24 +352,121 @@ public final class MainWindow {
         bucketScroll.setMaxHeight(240);
         // ancho fijo al del panel: así los avisos largos calculan bien su alto en vez de quedar cortados
         bucketBox.prefWidthProperty().bind(bucketScroll.widthProperty().subtract(4));
-        Label bucketsTitle = Fx.label("BUCKETS", "section-title");
-        compBox.valueProperty().addListener((o, a, b) -> bucketsTitle.setText("BUCKETS" + (b == null ? "" : " · " + b.name)));
+        Label bucketsTitle = Fx.label(I18n.t("BUCKETS"), "section-title");
+        compBox.valueProperty().addListener((o, a, b) -> bucketsTitle.setText(I18n.t("BUCKETS") + (b == null ? "" : " · " + b.name)));
         VBox bucketSection = new VBox(4, padded(bucketsTitle), bucketScroll);
 
         tree.setShowRoot(true);
         tree.setCellFactory(tv -> new FolderCell());
         tree.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> {
-            if (b != null && b.getValue() != null && !b.getValue().loading()) {
-                navigate(new Loc(region, compartmentId, bucket, b.getValue().prefix()), true, false);
+            if (b == null || b.getValue() == null || b.getValue().loading()) {
+                return;
             }
+            if (b.getValue().more()) {
+                if (b.getParent() instanceof FolderItem parent) {
+                    FolderNode n = b.getValue();
+                    Platform.runLater(() -> tree.getSelectionModel().clearSelection());
+                    if (n.prefix().isEmpty()) {
+                        treeMoreClicks++;
+                        updateTreeFilterBox();
+                    }
+                    parent.loadPage(n.nextStart(), false);
+                }
+                return;
+            }
+            navigate(new Loc(region, compartmentId, bucket, b.getValue().prefix()), true, false);
         });
         VBox.setVgrow(tree, Priority.ALWAYS);
-        VBox treeSection = new VBox(4, padded(treeTitle), tree);
+        buildTreeFilter();
+        buildListFilter();
+        VBox treeSection = new VBox(4, padded(treeTitle), treeFilterBox, tree);
         VBox.setVgrow(treeSection, Priority.ALWAYS);
 
         side.getChildren().addAll(favSection, bucketSection, treeSection);
         renderFavorites();
         return side;
+    }
+
+    /** [Filtro por prefijo: (12 caracteres) (Aplicar) (✕)] en una fila estrecha; no busca mientras se escribe. */
+    private void buildTreeFilter() {
+        Label lbl = Fx.label(I18n.t("Filtro por prefijo:"), "filter-row-label");
+        treeFilterField.getStyleClass().addAll("mono", "filter-row-field");
+        treeFilterField.setPrefColumnCount(12);
+        treeFilterField.setPromptText("FCT_");
+        treeFilterField.setAccessibleText(I18n.t("Filtrar por prefijo"));
+        Tooltip tip = new Tooltip(I18n.t("Muestra en el árbol solo las carpetas de la raíz del bucket que empiezan por este "
+                + "texto (p. ej. «FCT_»). OCI solo recorre lo que empieza así, lo que acota el escaneo del bucket. El filtro se "
+                + "mantiene al navegar; quítalo con la ✕."));
+        tip.setWrapText(true);
+        tip.setMaxWidth(340);
+        treeFilterField.setTooltip(tip);
+        Button apply = Fx.button(I18n.t("Aplicar"), "filter-row-button");
+        apply.setOnAction(e -> applyTreeFilter());
+        treeFilterField.setOnAction(e -> applyTreeFilter());
+        treeFilterClear.getStyleClass().setAll("button", "filter-row-clear");
+        treeFilterClear.setGraphic(Icons.stroke(Icons.CLOSE, 11, Color.web("#59636E"), 2.4));
+        treeFilterClear.setTooltip(new Tooltip(I18n.t("Quitar el filtro")));
+        treeFilterClear.setAccessibleText(I18n.t("Quitar el filtro"));
+        treeFilterClear.setOnAction(e -> clearTreeFilter());
+        for (Region r : List.of(lbl, treeFilterField, apply, treeFilterClear)) {
+            r.setMinWidth(Region.USE_PREF_SIZE);
+        }
+        treeFilterBox.setAlignment(Pos.CENTER_LEFT);
+        treeFilterBox.getChildren().addAll(lbl, treeFilterField, apply, treeFilterClear);
+        treeFilterBox.setSpacing(3);
+        treeFilterBox.setPadding(new Insets(0, 2, 2, 6));
+        updateTreeFilterBox();
+    }
+
+    /** Siempre visible con un bucket abierto; la ✕ solo con un filtro aplicado; borde rojo tras 3 «Mostrar más» en la raíz. */
+    private void updateTreeFilterBox() {
+        boolean show = bucket != null;
+        treeFilterBox.setVisible(show);
+        treeFilterBox.setManaged(show);
+        boolean active = !treeFilter.isEmpty();
+        treeFilterClear.setVisible(active);
+        treeFilterClear.setManaged(active);
+        treeFilterField.getStyleClass().removeAll("filter-warn", "filter-active");
+        if (active) {
+            treeFilterField.getStyleClass().add("filter-active");
+        } else if (treeMoreClicks > 3) {
+            treeFilterField.getStyleClass().add("filter-warn");
+        }
+    }
+
+    /** [Etiqueta + campo (24 caracteres) + Aplicar + mensaje] en una sola fila baja, debajo de la barra de acciones. */
+    private void buildListFilter() {
+        Label lbl = Fx.label(I18n.t("Filtro por prefijo:"), "filter-row-label");
+        lbl.setMinWidth(Region.USE_PREF_SIZE);
+        listFilterField.getStyleClass().addAll("mono", "filter-row-field");
+        listFilterField.setMinWidth(Region.USE_PREF_SIZE);
+        listFilterField.setPrefColumnCount(24);
+        listFilterField.setPromptText(I18n.t("p. ej. FCT_"));
+        listFilterField.setAccessibleText(I18n.t("Filtrar por prefijo"));
+        Button apply = Fx.button(I18n.t("Aplicar"), "filter-row-button");
+        apply.setMinWidth(Region.USE_PREF_SIZE);
+        apply.setOnAction(e -> applyListFilter());
+        listFilterField.setOnAction(e -> applyListFilter());
+        listFilterMsg.setMinWidth(0); // solo el mensaje se acorta si falta espacio; el texto completo va en el tooltip
+        listFilterMsg.setTooltip(new Tooltip());
+        listFilterMsg.textProperty().addListener((o, a, b) -> listFilterMsg.getTooltip().setText(b));
+        listFilterBar.getStyleClass().add("filter-row-bar");
+        listFilterBar.setAlignment(Pos.CENTER_LEFT);
+        listFilterBar.getChildren().addAll(lbl, listFilterField, apply, listFilterMsg);
+        updateListFilterBar();
+    }
+
+    /** Visible cuando la carpeta tiene más elementos por cargar (o hay un filtro aplicado). */
+    private void updateListFilterBar() {
+        boolean show = bucket != null && (nextStart != null || !filter.isEmpty());
+        listFilterBar.setVisible(show);
+        listFilterBar.setManaged(show);
+        listFilterMsg.getStyleClass().remove("filter-warn-text");
+        if (!filter.isEmpty()) {
+            listFilterMsg.setText(I18n.t("Mostrando solo lo que empieza por «") + filter + I18n.t("». Deja la caja vacía y pulsa Aplicar para ver todo."));
+        } else {
+            listFilterMsg.setText(I18n.t("Hay más elementos por cargar: filtra por prefijo para acotar el escaneo de esta carpeta."));
+        }
     }
 
     private static Node padded(Node n) {
@@ -393,13 +488,13 @@ public final class MainWindow {
         upload.setOnAction(e -> uploadChooser());
         Region sep = new Region();
         sep.getStyleClass().add("vsep");
-        Button copy = toolButton("Copiar", Icons.COPY, true);
+        Button copy = toolButton(I18n.t("Copiar"), Icons.COPY, true);
         copy.setOnAction(e -> copyMove(false));
-        Button move = toolButton("Mover", Icons.MOVE, true);
+        Button move = toolButton(I18n.t("Mover"), Icons.MOVE, true);
         move.setOnAction(e -> copyMove(true));
-        Button rename = toolButton("Renombrar", Icons.RENAME, true);
+        Button rename = toolButton(I18n.t("Renombrar"), Icons.RENAME, true);
         rename.setOnAction(e -> rename());
-        Button delete = toolButton("Eliminar", Icons.TRASH, true);
+        Button delete = toolButton(I18n.t("Eliminar"), Icons.TRASH, true);
         delete.getStyleClass().setAll("button", "btn-ghost-danger");
         delete.setGraphic(Icons.stroke(Icons.TRASH, 14, Color.web("#B42318")));
         delete.setOnAction(e -> delete());
@@ -429,7 +524,7 @@ public final class MainWindow {
         footer.getStyleClass().add("footerbar");
         setLoadMoreVisible(false);
 
-        main.getChildren().addAll(crumbs, toolbar, table, dropzone, footer);
+        main.getChildren().addAll(crumbs, toolbar, listFilterBar, table, dropzone, footer);
         renderCrumbs();
         return main;
     }
@@ -439,8 +534,8 @@ public final class MainWindow {
         table.setPlaceholder(tableEmpty);
 
         TableColumn<Entry, Entry> name = new TableColumn<>();
-        Label nameHead = new Label("Nombre");
-        Tooltip.install(nameHead, new Tooltip("El orden se aplica solo a los elementos ya cargados"));
+        Label nameHead = new Label(I18n.t("Nombre"));
+        Tooltip.install(nameHead, new Tooltip(I18n.t("El orden se aplica solo a los elementos ya cargados")));
         name.setGraphic(nameHead);
         name.setCellValueFactory(c -> new ReadOnlyObjectWrapper<>(c.getValue()));
         name.setComparator(Comparator.comparing((Entry e) -> !e.isFolder()).thenComparing(Entry::name, String.CASE_INSENSITIVE_ORDER));
@@ -464,12 +559,12 @@ public final class MainWindow {
             }
         });
 
-        TableColumn<Entry, String> type = new TableColumn<>("Tipo");
+        TableColumn<Entry, String> type = new TableColumn<>(I18n.t("Tipo"));
         type.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().typeLabel()));
         type.setCellFactory(col -> styledCell("muted-cell"));
         type.setPrefWidth(120);
 
-        TableColumn<Entry, Entry> size = new TableColumn<>("Tamaño");
+        TableColumn<Entry, Entry> size = new TableColumn<>(I18n.t("Tamaño"));
         size.setCellValueFactory(c -> new ReadOnlyObjectWrapper<>(c.getValue()));
         size.setComparator(Comparator.comparingLong(Entry::size));
         size.setCellFactory(col -> new TableCell<>() {
@@ -492,7 +587,7 @@ public final class MainWindow {
         });
         size.setPrefWidth(90);
 
-        TableColumn<Entry, Instant> mod = new TableColumn<>("Modificado");
+        TableColumn<Entry, Instant> mod = new TableColumn<>(I18n.t("Modificado"));
         mod.setCellValueFactory(c -> new ReadOnlyObjectWrapper<>(c.getValue().modified()));
         mod.setCellFactory(col -> new TableCell<>() {
             @Override
@@ -506,7 +601,7 @@ public final class MainWindow {
         });
         mod.setPrefWidth(130);
 
-        TableColumn<Entry, String> tier = new TableColumn<>("Clase");
+        TableColumn<Entry, String> tier = new TableColumn<>(I18n.t("Clase"));
         tier.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().storageTier() == null ? "—" : c.getValue().storageTier()));
         tier.setCellFactory(col -> styledCell("muted-cell"));
         tier.setPrefWidth(100);
@@ -543,21 +638,21 @@ public final class MainWindow {
     }
 
     private ContextMenu buildContextMenu() {
-        MenuItem open = new MenuItem("Abrir / vista previa");
+        MenuItem open = new MenuItem(I18n.t("Abrir / vista previa"));
         open.setOnAction(e -> selected().stream().findFirst().ifPresent(this::open));
-        MenuItem copy = new MenuItem("Copiar a…");
+        MenuItem copy = new MenuItem(I18n.t("Copiar a…"));
         copy.setOnAction(e -> copyMove(false));
-        MenuItem move = new MenuItem("Mover a…");
+        MenuItem move = new MenuItem(I18n.t("Mover a…"));
         move.setOnAction(e -> copyMove(true));
-        MenuItem rename = new MenuItem("Renombrar (F2)");
+        MenuItem rename = new MenuItem(I18n.t("Renombrar (F2)"));
         rename.setOnAction(e -> rename());
-        MenuItem del = new MenuItem("Eliminar…");
+        MenuItem del = new MenuItem(I18n.t("Eliminar…"));
         del.setOnAction(e -> delete());
-        MenuItem uri = new MenuItem("Copiar URI oci://");
+        MenuItem uri = new MenuItem(I18n.t("Copiar URI oci://"));
         uri.setOnAction(e -> copyUris());
-        MenuItem par = new MenuItem("Crear enlace pre-autenticado (PAR)…");
+        MenuItem par = new MenuItem(I18n.t("Crear enlace pre-autenticado (PAR)…"));
         par.setOnAction(e -> selected().stream().filter(x -> !x.isFolder()).findFirst().ifPresent(this::createPar));
-        MenuItem dl = new MenuItem("Descargar a…");
+        MenuItem dl = new MenuItem(I18n.t("Descargar a…"));
         dl.setOnAction(e -> download(selected()));
         ContextMenu m = new ContextMenu(open, new SeparatorMenuItem(), copy, move, rename, del, new SeparatorMenuItem(), uri, par, dl);
         m.setOnShowing(e -> {
@@ -621,24 +716,24 @@ public final class MainWindow {
         try {
             ctx.connect(profile);
         } catch (RuntimeException ex) {
-            setConn(false, "Sin conexión · " + profile);
-            Fx.error(stage, "No se pudo leer el perfil " + profile, ex);
+            setConn(false, I18n.t("Sin conexión · ") + profile);
+            Fx.error(stage, I18n.t("No se pudo leer el perfil ") + profile, ex);
             return;
         }
         applyProfileConfig(null, null);
-        setConn(null, "Conectando · " + profile + "…");
+        setConn(null, I18n.t("Conectando · ") + profile + "…");
         resetLocation();
         Fx.run(() -> ctx.os().namespace(), ns -> {
-            setConn(true, "Conectado · " + profile + " · namespace " + ns);
+            setConn(true, I18n.t("Conectado · ") + profile + " · namespace " + ns);
             refreshUri();
             loadBuckets();
         }, err -> {
-            setConn(false, "Sin conexión · " + profile);
-            Button fix = Fx.button("Revisar conexión…", "btn-outline-accent");
+            setConn(false, I18n.t("Sin conexión · ") + profile);
+            Button fix = Fx.button(I18n.t("Revisar conexión…"), "btn-outline-accent");
             fix.setMaxWidth(Double.MAX_VALUE);
             fix.setOnAction(e -> openSettings());
-            bucketBox.getChildren().setAll(new VBox(8, Fx.note("Sin conexión con OCI. Revisa el tenancy, la región y la clave del perfil.", "warn"), fix));
-            Fx.error(stage, "No se pudo conectar con OCI", err);
+            bucketBox.getChildren().setAll(new VBox(8, Fx.note(I18n.t("Sin conexión con OCI. Revisa el tenancy, la región y la clave del perfil."), "warn"), fix));
+            Fx.error(stage, I18n.t("No se pudo conectar con OCI"), err);
         });
     }
 
@@ -661,7 +756,7 @@ public final class MainWindow {
 
             List<Settings.CompartmentRef> comps = new ArrayList<>(pc.compartments);
             if (comps.isEmpty()) {
-                comps.add(new Settings.CompartmentRef(ctx.session().tenancyId(), "(raíz)"));
+                comps.add(new Settings.CompartmentRef(ctx.session().tenancyId(), I18n.t("(raíz)")));
             }
             compBox.getItems().setAll(comps);
             String want = keepCompartment != null ? keepCompartment : pc.defaultCompartmentId;
@@ -686,7 +781,7 @@ public final class MainWindow {
         try {
             ctx.store().reloadIni(ctx.settings());
         } catch (RuntimeException ex) {
-            Fx.error(stage, "config.ini tiene un error", ex);
+            Fx.error(stage, I18n.t("config.ini tiene un error"), ex);
             return;
         }
         Settings.Connection after = ctx.settings().connections.get(ctx.settings().profile);
@@ -695,7 +790,7 @@ public final class MainWindow {
                 || !Objects.equals(before.region, after.region)
                 || !Objects.equals(before.namespace, after.namespace);
         if (reconnect) {
-            statusList.setText("config.ini cambió · reconectando");
+            statusList.setText(I18n.t("config.ini cambió · reconectando"));
             connect(ctx.settings().profile);
         } else {
             String keepR = region;
@@ -705,7 +800,7 @@ public final class MainWindow {
                 resetLocation();
                 loadBuckets();
             }
-            statusList.setText("config.ini releído");
+            statusList.setText(I18n.t("config.ini releído"));
         }
     }
 
@@ -749,8 +844,10 @@ public final class MainWindow {
         back.clear();
         forward.clear();
         tree.setRoot(null);
-        treeTitle.setText("ÁRBOL");
-        tableEmpty.setText("Selecciona un bucket a la izquierda");
+        treeNodes.clear();
+        clearFilters();
+        treeTitle.setText(I18n.t("ÁRBOL"));
+        tableEmpty.setText(I18n.t("Selecciona un bucket a la izquierda"));
         refreshUri();
         renderCrumbs();
         updateFooter();
@@ -758,7 +855,7 @@ public final class MainWindow {
     }
 
     private void loadBuckets() {
-        bucketBox.getChildren().setAll(Fx.label("Cargando buckets…", "muted", "small"));
+        bucketBox.getChildren().setAll(Fx.label(I18n.t("Cargando buckets…"), "muted", "small"));
         String r = region;
         String c = compartmentId;
         Fx.run(() -> ctx.os().listBuckets(r, c), list -> {
@@ -776,14 +873,14 @@ public final class MainWindow {
                 }
             }
         }, err -> {
-            bucketBox.getChildren().setAll(Fx.note("No se pudieron listar los buckets: " + Fx.message(err), "danger"));
+            bucketBox.getChildren().setAll(Fx.note(I18n.t("No se pudieron listar los buckets: ") + Fx.message(err), "danger"));
         });
     }
 
     private void renderBuckets() {
         bucketBox.getChildren().clear();
         if (buckets.isEmpty()) {
-            bucketBox.getChildren().add(Fx.label("No hay buckets en este compartment", "muted", "small"));
+            bucketBox.getChildren().add(Fx.label(I18n.t("No hay buckets en este compartment"), "muted", "small"));
             return;
         }
         for (String b : buckets) {
@@ -803,11 +900,11 @@ public final class MainWindow {
             }
             btn.setMaxWidth(Double.MAX_VALUE);
             btn.setOnAction(e -> navigate(new Loc(region, compartmentId, b, ""), true, true));
-            MenuItem open = new MenuItem("Abrir");
+            MenuItem open = new MenuItem(I18n.t("Abrir"));
             open.setOnAction(e -> navigate(new Loc(region, compartmentId, b, ""), true, true));
-            MenuItem replicate = new MenuItem("Replicar o mover bucket…");
+            MenuItem replicate = new MenuItem(I18n.t("Replicar o mover bucket…"));
             replicate.setOnAction(e -> replicateBucket(b));
-            MenuItem copyUri = new MenuItem("Copiar URI oci://");
+            MenuItem copyUri = new MenuItem(I18n.t("Copiar URI oci://"));
             copyUri.setOnAction(e -> Fx.copy(OciPath.format(b, safeNamespace(), "")));
             btn.setContextMenu(new ContextMenu(open, replicate, new SeparatorMenuItem(), copyUri));
             bucketBox.getChildren().add(btn);
@@ -818,7 +915,7 @@ public final class MainWindow {
         favBox.getChildren().clear();
         List<Settings.Favorite> favs = ctx.settings().favorites;
         if (favs.isEmpty()) {
-            Label hint = Fx.label("Guarda rutas frecuentes con + o Ctrl+D", "muted", "small");
+            Label hint = Fx.label(I18n.t("Guarda rutas frecuentes con + o Ctrl+D"), "muted", "small");
             hint.setPadding(new Insets(0, 8, 0, 8));
             hint.setWrapText(true);
             favBox.getChildren().add(hint);
@@ -839,7 +936,7 @@ public final class MainWindow {
             btn.setMaxWidth(Double.MAX_VALUE);
             btn.setTooltip(new Tooltip(OciPath.format(f.bucket, null, f.prefix) + "\n" + f.region));
             btn.setOnAction(e -> openFavorite(f));
-            MenuItem remove = new MenuItem("Quitar de favoritos");
+            MenuItem remove = new MenuItem(I18n.t("Quitar de favoritos"));
             remove.setOnAction(e -> {
                 ctx.settings().favorites.remove(f);
                 ctx.saveSettings();
@@ -877,9 +974,9 @@ public final class MainWindow {
         String suggestion = prefix.isEmpty() ? bucket : stripSlash(new Entry(prefix, true, 0, null, null, null).name());
         TextInputDialog d = new TextInputDialog(suggestion);
         d.initOwner(stage);
-        d.setTitle("Añadir a favoritos");
+        d.setTitle(I18n.t("Añadir a favoritos"));
         d.setHeaderText(OciPath.format(bucket, null, prefix));
-        d.setContentText("Nombre:");
+        d.setContentText(I18n.t("Nombre:"));
         Fx.style(d.getDialogPane());
         d.showAndWait().filter(s -> !s.isBlank()).ifPresent(label -> {
             ctx.settings().favorites.add(new Settings.Favorite(label.trim(), region, compartmentId, bucket, prefix));
@@ -914,10 +1011,7 @@ public final class MainWindow {
         compartmentId = to.compartmentId();
         bucket = to.bucket();
         prefix = to.prefix() == null ? "" : to.prefix();
-        filter = "";
-        if (!filterField.getText().isEmpty()) {
-            filterField.setText("");
-        }
+        clearListFilter(); // el filtro del árbol se conserva al navegar
         if (bucketChanged || resetTree) {
             rebuildTree();
             renderBuckets();
@@ -958,17 +1052,56 @@ public final class MainWindow {
             OciPath p = OciPath.parse(text);
             navigate(new Loc(region, compartmentId, p.bucket(), p.prefix()), true, false);
         } catch (IllegalArgumentException ex) {
-            Fx.error(stage, "Ruta no válida", ex);
+            Fx.error(stage, I18n.t("Ruta no válida"), ex);
             refreshUri();
         }
     }
 
-    private void applyFilter() {
-        String f = filterField.getText() == null ? "" : filterField.getText();
-        if (!f.equals(filter) && bucket != null) {
-            filter = f;
-            loadLevel(false);
+    /** Filtro del árbol: recarga el primer nivel (carpetas de la raíz del bucket) con el prefijo indicado. */
+    private void applyTreeFilter() {
+        String f = treeFilterField.getText() == null ? "" : treeFilterField.getText().trim();
+        FolderItem root = treeNodes.get("");
+        if (bucket == null || root == null || f.equals(treeFilter)) {
+            return;
         }
+        treeFilter = f;
+        treeMoreClicks = 0;
+        root.setExpanded(true);
+        root.reload();
+        updateTreeFilterBox();
+    }
+
+    private void clearTreeFilter() {
+        treeFilterField.setText("");
+        applyTreeFilter();
+    }
+
+    /** Filtro de la lista: recarga solo la lista central de la carpeta actual. */
+    private void applyListFilter() {
+        String f = listFilterField.getText() == null ? "" : listFilterField.getText().trim();
+        if (bucket == null || f.equals(filter)) {
+            return;
+        }
+        filter = f;
+        loadLevel(false);
+        updateListFilterBar();
+    }
+
+    /** Al cambiar de carpeta se quita el filtro temporal de la lista. */
+    private void clearListFilter() {
+        filter = "";
+        listFilterField.setText("");
+        updateListFilterBar();
+    }
+
+    /** Al cambiar de bucket, región o compartment se quitan los dos filtros (los prefijos son de cada bucket). */
+    private void clearFilters() {
+        treeBucket = null;
+        treeFilter = "";
+        treeFilterField.setText("");
+        treeMoreClicks = 0;
+        clearListFilter();
+        updateTreeFilterBox();
     }
 
     private void updateNavButtons() {
@@ -996,7 +1129,7 @@ public final class MainWindow {
     private void renderCrumbs() {
         crumbs.getChildren().clear();
         if (bucket == null) {
-            crumbs.getChildren().add(Fx.label("Sin bucket seleccionado", "muted"));
+            crumbs.getChildren().add(Fx.label(I18n.t("Sin bucket seleccionado"), "muted"));
             return;
         }
         Button b = new Button(bucket);
@@ -1024,11 +1157,23 @@ public final class MainWindow {
 
     // =================================================================== árbol lateral (carga por partes)
 
-    record FolderNode(String prefix, String label, boolean more, boolean loading) {
+    /** {@code nextStart}: en el nodo "+ más carpetas", dónde sigue el listado de su carpeta padre. */
+    record FolderNode(String prefix, String label, boolean more, boolean loading, String nextStart) {
+        FolderNode(String prefix, String label, boolean more, boolean loading) {
+            this(prefix, label, more, loading, null);
+        }
     }
 
     private void rebuildTree() {
-        treeTitle.setText("ÁRBOL · " + bucket);
+        treeTitle.setText(I18n.t("ÁRBOL · ") + bucket);
+        treeNodes.clear();
+        if (!Objects.equals(treeBucket, region + "/" + bucket)) { // otro bucket: su filtro no aplica
+            treeBucket = region + "/" + bucket;
+            treeFilter = "";
+            treeFilterField.setText("");
+            treeMoreClicks = 0;
+        }
+        updateTreeFilterBox();
         FolderItem root = new FolderItem(new FolderNode("", bucket, false, false));
         tree.setRoot(root);
         root.setExpanded(true);
@@ -1036,10 +1181,12 @@ public final class MainWindow {
 
     private final class FolderItem extends TreeItem<FolderNode> {
         private boolean loaded;
+        private int gen;
 
         FolderItem(FolderNode n) {
             super(n);
             if (!n.more() && !n.loading()) {
+                treeNodes.put(n.prefix(), this);
                 expandedProperty().addListener((o, a, b) -> {
                     if (b && !loaded) {
                         load();
@@ -1056,20 +1203,61 @@ public final class MainWindow {
 
         private void load() {
             loaded = true;
-            getChildren().setAll(new FolderItem(new FolderNode(getValue().prefix(), "Cargando…", false, true)));
+            loadPage(null, true);
+        }
+
+        /** Vuelve a cargar desde el principio (p. ej. al aplicar o quitar el filtro temporal). */
+        void reload() {
+            if (loaded) {
+                loadPage(null, true);
+            }
+        }
+
+        /**
+         * Carga subcarpetas de forma progresiva (se ven mientras llegan) hasta juntar las de una carga
+         * (10 por defecto) o gastar el tope de peticiones (15). Si quedan más, deja al final "Mostrar más…",
+         * que continúa donde se quedó.
+         */
+        void loadPage(String start, boolean replace) {
+            int g = ++gen;
             String r = region;
             String b = bucket;
             String p = getValue().prefix();
-            Fx.run(() -> ctx.os().listFolders(r, b, p, 200), page -> {
-                List<TreeItem<FolderNode>> children = new ArrayList<>();
-                for (Entry e : page.entries()) {
-                    children.add(new FolderItem(new FolderNode(e.key(), stripSlash(e.name()), false, false)));
+            String f = p.isEmpty() ? treeFilter : ""; // el filtro del árbol solo actúa sobre la raíz del bucket
+            Settings st = ctx.settings();
+            FolderItem loading = new FolderItem(new FolderNode(p, I18n.t("Cargando…"), false, true));
+            if (replace) {
+                getChildren().setAll(loading);
+            } else {
+                getChildren().removeIf(c -> c.getValue().more() || c.getValue().loading());
+                getChildren().add(loading);
+            }
+            Fx.run(() -> ctx.os().listLevel(r, b, p, f, start, st.treeBatch, st.treeMaxRequests, true, true,
+                    batch -> Platform.runLater(() -> {
+                        if (g != gen) {
+                            return;
+                        }
+                        List<TreeItem<FolderNode>> add = new ArrayList<>();
+                        for (Entry e : batch) {
+                            add.add(new FolderItem(new FolderNode(e.key(), stripSlash(e.name()), false, false)));
+                        }
+                        getChildren().addAll(getChildren().indexOf(loading), add);
+                    }), () -> g != gen), page -> {
+                if (g != gen) {
+                    return;
                 }
+                getChildren().remove(loading);
                 if (page.hasMore()) {
-                    children.add(new FolderItem(new FolderNode(p, "+ más carpetas · ver en la lista", true, false)));
+                    getChildren().add(new FolderItem(new FolderNode(p, I18n.t("Mostrar más…"), true, false, page.nextStart())));
                 }
-                getChildren().setAll(children);
-            }, err -> getChildren().clear());
+                updateTreeFilterBox();
+            }, err -> {
+                if (g != gen) {
+                    return;
+                }
+                getChildren().remove(loading);
+                Fx.error(stage, I18n.t("No se pudieron listar las carpetas"), err);
+            });
         }
     }
 
@@ -1097,9 +1285,13 @@ public final class MainWindow {
 
     // =================================================================== listado
 
+    /**
+     * Lista la carpeta actual de forma progresiva: los elementos se ven mientras llegan, hasta juntar los de una
+     * carga (25 por defecto) o gastar el tope de peticiones (30). "Cargar más…" continúa donde se quedó.
+     */
     void loadLevel(boolean append) {
-        if (bucket == null || ctx.os() == null) {
-            return;
+        if (bucket == null || ctx.os() == null || (append && nextStart == null)) {
+            return; // "Cargar más" sin nada pendiente no recarga desde el principio
         }
         int g = ++generation;
         String start = append ? nextStart : null;
@@ -1107,34 +1299,35 @@ public final class MainWindow {
             pages = 0;
             hiddenCount = 0;
             nextStart = null;
+            items.clear();
+            table.getSelectionModel().clearSelection();
         }
-        footerLabel.setText("Cargando…");
-        tableEmpty.setText("Cargando…");
+        footerLabel.setText(I18n.t("Cargando…"));
+        tableEmpty.setText(I18n.t("Cargando…"));
         loadMoreBtn.setDisable(true);
         String r = region;
         String b = bucket;
         String p = prefix;
         String f = filter;
         Settings s = ctx.settings();
-        Fx.run(() -> ctx.os().listLevel(r, b, p, f, start, s.pageSize, s.showHidden), page -> {
+        Fx.run(() -> ctx.os().listLevel(r, b, p, f, start, s.listBatch, s.listMaxRequests, s.showHidden, false,
+                batch -> Platform.runLater(() -> {
+                    if (g == generation) {
+                        items.addAll(batch);
+                        footerLabel.setText(I18n.t("Cargando… ") + Fx.num(items.size()) + I18n.t(" elementos"));
+                    }
+                }), () -> g != generation), page -> {
             if (g != generation) {
                 return;
             }
-            if (append) {
-                items.addAll(page.entries());
-            } else {
-                items.setAll(page.entries());
-                table.getSelectionModel().clearSelection();
-                if (!items.isEmpty()) {
-                    table.scrollTo(0);
-                }
-            }
             nextStart = page.nextStart();
-            pages++;
+            pages += page.requests();
             hiddenCount += page.hiddenCount();
-            tableEmpty.setText(f.isEmpty() ? "Carpeta vacía" : "Nada empieza por «" + f + "» en este nivel");
+            tableEmpty.setText(f.isEmpty() ? I18n.t("Carpeta vacía") : I18n.t("Nada empieza por «") + f + I18n.t("» en este nivel"));
             loadMoreBtn.setDisable(false);
             updateFooter();
+            updateTreeFilterBox();
+            updateListFilterBar();
             onSelection();
             if (s.detectDelta) {
                 detectDelta(page, g, r, b);
@@ -1144,9 +1337,9 @@ public final class MainWindow {
                 return;
             }
             loadMoreBtn.setDisable(false);
-            footerLabel.setText("Error al listar");
-            tableEmpty.setText("No se pudo listar este nivel");
-            Fx.error(stage, "No se pudo listar " + OciPath.format(b, null, p), err);
+            footerLabel.setText(I18n.t("Error al listar"));
+            tableEmpty.setText(I18n.t("No se pudo listar este nivel"));
+            Fx.error(stage, I18n.t("No se pudo listar ") + OciPath.format(b, null, p), err);
         });
     }
 
@@ -1157,21 +1350,21 @@ public final class MainWindow {
         if (bucket == null) {
             text = "";
         } else if (more) {
-            text = Fx.num(n) + " elementos cargados · el servidor tiene más";
+            text = Fx.num(n) + I18n.t(" elementos cargados · el servidor tiene más");
         } else {
-            text = Fx.num(n) + " elementos · nivel completo (" + pages + (pages == 1 ? " petición)" : " peticiones)");
+            text = Fx.num(n) + I18n.t(" elementos · nivel completo (") + pages + (pages == 1 ? I18n.t(" petición)") : I18n.t(" peticiones)"));
         }
         if (hiddenCount > 0) {
-            text += " · " + hiddenCount + " ocultos";
+            text += " · " + hiddenCount + I18n.t(" ocultos");
         }
         if (!filter.isEmpty()) {
-            text = "Filtro «" + filter + "» · " + text;
+            text = I18n.t("Filtro «") + filter + "» · " + text;
         }
         footerLabel.setText(text);
-        loadMoreBtn.setText("Cargar " + Fx.num(ctx.settings().pageSize) + " más");
+        loadMoreBtn.setText(I18n.t("Cargar más… (+") + ctx.settings().listBatch + ")");
         setLoadMoreVisible(more);
-        statusList.setText(bucket == null ? "" : "Listado de un nivel (delimiter \"/\") · " + pages
-                + (pages == 1 ? " página" : " páginas") + " · no se recorren subcarpetas");
+        statusList.setText(bucket == null ? "" : I18n.t("Listado de un nivel (delimiter \"/\") · ") + pages
+                + (pages == 1 ? I18n.t(" petición") : I18n.t(" peticiones")) + I18n.t(" · no se recorren subcarpetas"));
         updateCount();
     }
 
@@ -1184,8 +1377,8 @@ public final class MainWindow {
 
     private void updateCount() {
         int sel = table.getSelectionModel().getSelectedItems().size();
-        countLabel.setText(bucket == null ? "" : Fx.num(items.size()) + (nextStart != null ? "+" : "") + " elementos · "
-                + sel + (sel == 1 ? " seleccionado" : " seleccionados"));
+        countLabel.setText(bucket == null ? "" : Fx.num(items.size()) + (nextStart != null ? "+" : "") + I18n.t(" elementos · ")
+                + sel + (sel == 1 ? I18n.t(" seleccionado") : I18n.t(" seleccionados")));
     }
 
     /** Una petición (limit=1) por carpeta, con tope, para marcar tablas Delta en la lista. */
@@ -1276,8 +1469,10 @@ public final class MainWindow {
             uriField.selectAll();
         });
         scene.getAccelerators().put(new KeyCodeCombination(KeyCode.F, KeyCombination.SHORTCUT_DOWN), () -> {
-            filterField.requestFocus();
-            filterField.selectAll();
+            listFilterBar.setVisible(true);
+            listFilterBar.setManaged(true);
+            listFilterField.requestFocus();
+            listFilterField.selectAll();
         });
         scene.getAccelerators().put(new KeyCodeCombination(KeyCode.D, KeyCombination.SHORTCUT_DOWN), this::addFavorite);
         scene.getAccelerators().put(new KeyCodeCombination(KeyCode.F5), () -> loadLevel(false));
@@ -1291,7 +1486,7 @@ public final class MainWindow {
         List<Entry> s = selected();
         if (!s.isEmpty()) {
             clip = new Clip(toItems(s), move, region, bucket, prefix);
-            statusList.setText(s.size() + " elemento(s) " + (move ? "cortados" : "copiados") + " · Ctrl+V para pegar en otra carpeta");
+            statusList.setText(s.size() + I18n.t(" elemento(s) ") + (move ? "cortados" : "copiados") + I18n.t(" · Ctrl+V para pegar en otra carpeta"));
         }
     }
 
@@ -1345,11 +1540,11 @@ public final class MainWindow {
         String current = stripSlash(e.name());
         TextInputDialog d = new TextInputDialog(current);
         d.initOwner(stage);
-        d.setTitle("Renombrar");
+        d.setTitle(I18n.t("Renombrar"));
         d.setHeaderText(e.isFolder()
-                ? "Renombrar la carpeta " + e.name() + "\nOCI no tiene carpetas reales: se renombra cada objeto que contiene, en la cola de tareas."
-                : "Renombrar " + e.name());
-        d.setContentText("Nuevo nombre:");
+                ? I18n.t("Renombrar la carpeta ") + e.name() + I18n.t("\nOCI no tiene carpetas reales: se renombra cada objeto que contiene, en la cola de tareas.")
+                : I18n.t("Renombrar ") + e.name());
+        d.setContentText(I18n.t("Nuevo nombre:"));
         Fx.style(d.getDialogPane());
         Optional<String> res = d.showAndWait();
         if (res.isEmpty()) {
@@ -1360,7 +1555,7 @@ public final class MainWindow {
             return;
         }
         if (newName.contains("/")) {
-            Fx.info(stage, "Nombre no válido", "El nombre no puede contener «/». Para cambiar de carpeta usa Mover.");
+            Fx.info(stage, I18n.t("Nombre no válido"), I18n.t("El nombre no puede contener «/». Para cambiar de carpeta usa Mover."));
             return;
         }
         if (e.isFolder()) {
@@ -1378,9 +1573,9 @@ public final class MainWindow {
                 return null;
             }, ok -> loadLevel(false), err -> {
                 if (err instanceof BmcException be && be.getStatusCode() == 412) {
-                    Fx.info(stage, "Ya existe", "Ya hay un objeto llamado «" + newName + "» en esta carpeta.");
+                    Fx.info(stage, I18n.t("Ya existe"), I18n.t("Ya hay un objeto llamado «") + newName + I18n.t("» en esta carpeta."));
                 } else {
-                    Fx.error(stage, "No se pudo renombrar", err);
+                    Fx.error(stage, I18n.t("No se pudo renombrar"), err);
                 }
             });
         }
@@ -1392,13 +1587,13 @@ public final class MainWindow {
         }
         TextInputDialog d = new TextInputDialog();
         d.initOwner(stage);
-        d.setTitle("Nueva carpeta");
-        d.setHeaderText("Nueva carpeta en " + OciPath.format(bucket, null, prefix));
-        d.setContentText("Nombre:");
+        d.setTitle(I18n.t("Nueva carpeta"));
+        d.setHeaderText(I18n.t("Nueva carpeta en ") + OciPath.format(bucket, null, prefix));
+        d.setContentText(I18n.t("Nombre:"));
         Fx.style(d.getDialogPane());
         d.showAndWait().map(String::trim).filter(s -> !s.isEmpty()).ifPresent(name -> {
             if (name.contains("/")) {
-                Fx.info(stage, "Nombre no válido", "El nombre no puede contener «/».");
+                Fx.info(stage, I18n.t("Nombre no válido"), I18n.t("El nombre no puede contener «/»."));
                 return;
             }
             String r = region;
@@ -1407,7 +1602,7 @@ public final class MainWindow {
             Fx.run(() -> {
                 ctx.os().createFolder(r, b, key);
                 return null;
-            }, ok -> loadLevel(false), err -> Fx.error(stage, "No se pudo crear la carpeta", err));
+            }, ok -> loadLevel(false), err -> Fx.error(stage, I18n.t("No se pudo crear la carpeta"), err));
         });
     }
 
@@ -1416,7 +1611,7 @@ public final class MainWindow {
             return;
         }
         FileChooser fc = new FileChooser();
-        fc.setTitle("Subir archivos a " + bucket + "/" + prefix);
+        fc.setTitle(I18n.t("Subir archivos a ") + bucket + "/" + prefix);
         List<File> files = fc.showOpenMultipleDialog(stage);
         if (files != null && !files.isEmpty()) {
             upload(files.stream().map(File::toPath).toList());
@@ -1455,7 +1650,7 @@ public final class MainWindow {
             return;
         }
         DirectoryChooser dc = new DirectoryChooser();
-        dc.setTitle("Descargar en…");
+        dc.setTitle(I18n.t("Descargar en…"));
         File dir = dc.showDialog(stage);
         if (dir != null) {
             ctx.tasks().submit(new DownloadTask(ctx.os(), region, bucket, toItems(entries), prefix, dir.toPath()));
@@ -1479,7 +1674,7 @@ public final class MainWindow {
             return;
         }
         if (r.instantMove()) {
-            Fx.info(stage, "Bucket movido", "«" + name + "» ahora está en otro compartment. Cambia el compartment arriba para verlo allí.");
+            Fx.info(stage, I18n.t("Bucket movido"), "«" + name + I18n.t("» ahora está en otro compartment. Cambia el compartment arriba para verlo allí."));
             loadBuckets();
         } else if (r.foreground()) {
             new ReplicationProgressWindow(stage, r.task()).showAndWait();
@@ -1501,7 +1696,7 @@ public final class MainWindow {
     void copyUris() {
         List<Entry> s = selected();
         Fx.copy(s.isEmpty() ? uriOf(prefix) : String.join("\n", s.stream().map(e -> uriOf(e.key())).toList()));
-        statusList.setText("URI copiada al portapapeles");
+        statusList.setText(I18n.t("URI copiada al portapapeles"));
     }
 
     void createPar(Entry e) {
@@ -1527,12 +1722,12 @@ public final class MainWindow {
         tasksBtn.getStyleClass().remove("pill-idle");
         if (cur != null) {
             double p = cur.progress();
-            String pct = p < 0 ? (cur.state() == BulkTask.State.COUNTING ? "contando…" : "…") : Math.round(p * 100) + "%";
-            tasksBtn.setText(active + (active == 1 ? " tarea en curso · " : " tareas · ") + pct);
+            String pct = p < 0 ? (cur.state() == BulkTask.State.COUNTING ? I18n.t("contando…") : "…") : Math.round(p * 100) + "%";
+            tasksBtn.setText(active + (active == 1 ? I18n.t(" tarea en curso · ") : I18n.t(" tareas · ")) + pct);
         } else if (active > 0) {
-            tasksBtn.setText(active + " en cola");
+            tasksBtn.setText(active + I18n.t(" en cola"));
         } else {
-            tasksBtn.setText("Tareas");
+            tasksBtn.setText(I18n.t("Tareas"));
             tasksBtn.getStyleClass().add("pill-idle");
         }
         // Al terminar una tarea, se refresca el nivel actual (1 petición) por si cambió.
@@ -1544,13 +1739,17 @@ public final class MainWindow {
         if (tick++ % 6 == 0) {
             var files = ctx.temp().files();
             long total = files.stream().mapToLong(f -> f.size()).sum();
-            statusTemp.setText("temp/: " + files.size() + (files.size() == 1 ? " archivo · " : " archivos · ") + Fx.bytes(total));
+            statusTemp.setText("temp/: " + files.size() + (files.size() == 1 ? I18n.t(" archivo · ") : I18n.t(" archivos · ")) + Fx.bytes(total));
         }
     }
 
     private void openSettings() {
+        String langBefore = I18n.lang();
         SetupWizard w = new SetupWizard(ctx, stage, true);
         if (w.showAndWait()) {
+            if (!I18n.lang().equals(langBefore)) {
+                Fx.info(stage, I18n.t("Idioma cambiado"), I18n.t("El cambio de idioma se aplica al reiniciar la app."));
+            }
             themeLook.run();
             iniStamp = ctx.store().iniLastModified();
             reloadProfiles();

@@ -1,5 +1,6 @@
 package io.github.edronald7.ocibe.core.tasks;
 
+import io.github.edronald7.ocibe.core.i18n.I18n;
 import io.github.edronald7.ocibe.core.oci.ObjectStorageService;
 
 import java.nio.file.Path;
@@ -39,7 +40,7 @@ public final class DownloadTask extends BulkTask {
             String rel = key.startsWith(basePrefix) ? key.substring(basePrefix.length()) : key;
             Path target = targetDir.resolve(rel).normalize();
             if (!target.startsWith(targetDir)) {
-                throw new IllegalArgumentException("ruta fuera del destino: " + key);
+                throw new IllegalArgumentException(I18n.t("ruta fuera del destino: ") + key);
             }
             os.download(region, bucket, key, target);
             return true;

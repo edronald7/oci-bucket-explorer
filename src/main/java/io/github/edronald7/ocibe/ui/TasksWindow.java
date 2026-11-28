@@ -1,5 +1,6 @@
 package io.github.edronald7.ocibe.ui;
 
+import io.github.edronald7.ocibe.core.i18n.I18n;
 import io.github.edronald7.ocibe.core.tasks.BulkTask;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -29,21 +30,21 @@ final class TasksWindow {
     private final VBox list = new VBox();
     private final Label summary = Fx.label("", "muted", "small");
     private final Map<BulkTask, Card> cards = new HashMap<>();
-    private final Label empty = Fx.label("No hay tareas. Las operaciones de copiar, mover, renombrar carpetas, eliminar, subir y descargar aparecerán aquí.", "muted");
+    private final Label empty = Fx.label(I18n.t("No hay tareas. Las operaciones de copiar, mover, renombrar carpetas, eliminar, subir y descargar aparecerán aquí."), "muted");
 
     TasksWindow(AppContext ctx, Window owner, Runnable onChange) {
         this.ctx = ctx;
         stage.initOwner(owner);
-        stage.setTitle("Tareas");
+        stage.setTitle(I18n.t("Tareas"));
         BorderPane root = new BorderPane();
         root.setStyle("-fx-background-color: -c-surface;");
 
-        Button clear = Fx.button("Limpiar terminadas", "small-btn");
+        Button clear = Fx.button(I18n.t("Limpiar terminadas"), "small-btn");
         clear.setOnAction(e -> {
             ctx.tasks().clearFinished();
             sync();
         });
-        HBox head = Fx.row(12, Fx.label("Tareas", "h3"), summary, Fx.spacer(), clear);
+        HBox head = Fx.row(12, Fx.label(I18n.t("Tareas"), "h3"), summary, Fx.spacer(), clear);
         head.setPadding(new Insets(16, 20, 16, 20));
         head.setStyle("-fx-border-color: transparent transparent -c-border transparent;");
         root.setTop(head);
@@ -55,7 +56,7 @@ final class TasksWindow {
         sp.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         root.setCenter(sp);
 
-        Label foot = Fx.label("Las tareas siguen mientras navegas. Si cierras la app con tareas activas, te avisaremos antes de salir.", "muted", "small");
+        Label foot = Fx.label(I18n.t("Las tareas siguen mientras navegas. Si cierras la app con tareas activas, te avisaremos antes de salir."), "muted", "small");
         foot.setWrapText(true);
         HBox f = new HBox(foot);
         f.getStyleClass().add("dialog-footer");
@@ -99,7 +100,7 @@ final class TasksWindow {
         long running = tasks.stream().filter(BulkTask::isRunning).count();
         long queued = tasks.stream().filter(t -> t.state() == BulkTask.State.QUEUED).count();
         long done = tasks.stream().filter(t -> !t.isActive()).count();
-        summary.setText(running + " en curso · " + queued + " en cola · " + done + " terminadas");
+        summary.setText(running + I18n.t(" en curso · ") + queued + I18n.t(" en cola · ") + done + I18n.t(" terminadas"));
     }
 
     private final class Card {
@@ -108,16 +109,16 @@ final class TasksWindow {
         final Label status = Fx.label("", "small", "muted");
         final ProgressBar bar = new ProgressBar(0);
         final Label stats = Fx.label("", "small");
-        final Button pause = Fx.button("Pausar", "small-btn");
-        final Button cancel = Fx.button("Cancelar", "small-btn");
-        final Button log = Fx.button("Ver log", "small-btn");
+        final Button pause = Fx.button(I18n.t("Pausar"), "small-btn");
+        final Button cancel = Fx.button(I18n.t("Cancelar"), "small-btn");
+        final Button log = Fx.button(I18n.t("Ver log"), "small-btn");
         final Button retry = Fx.button("", "small-btn");
-        final Button remove = Fx.button("Quitar", "small-btn");
+        final Button remove = Fx.button(I18n.t("Quitar"), "small-btn");
 
         Card(BulkTask task) {
             this.task = task;
             root.getStyleClass().add("task-card");
-            Label kind = Fx.badge(task.kind(), "kind-" + task.kind().replace(' ', '_'));
+            Label kind = Fx.badge(I18n.t(task.kind()), "kind-" + task.kind().replace(' ', '_'));
             Label title = Fx.label(task.title(), "mono");
             title.setWrapText(true);
             VBox text = new VBox(3, title, status);
@@ -140,7 +141,7 @@ final class TasksWindow {
                 sync();
             });
             log.setOnAction(e -> Dialogs.showLog(stage, task.title(), task.logSnapshot()));
-            retry.setOnAction(e -> Dialogs.showLog(stage, "Objetos con error (" + task.failedKeys().size() + ")", task.failedKeys()));
+            retry.setOnAction(e -> Dialogs.showLog(stage, I18n.t("Objetos con error (") + task.failedKeys().size() + ")", task.failedKeys()));
             HBox top = new HBox(12, kind, text, pause, cancel, remove, log, retry);
             top.setAlignment(Pos.TOP_LEFT);
             bar.setMaxWidth(Double.MAX_VALUE);
@@ -153,14 +154,14 @@ final class TasksWindow {
             long done = task.doneObjects();
             String head = task.subtitle() == null ? "" : task.subtitle() + " · ";
             String st = switch (s) {
-                case QUEUED -> "En cola · empieza cuando termine la anterior";
-                case COUNTING -> "Contando objetos…";
-                case RUNNING -> (task.phase() != null ? task.phase() : "En curso") + " · " + task.threads(ctx.settings().threads) + " hilos";
-                case PAUSED -> "En pausa";
-                case DONE -> "Completada · " + task.finishedAt();
-                case DONE_WITH_ERRORS -> "Terminada con " + task.errors() + " errores · " + task.finishedAt();
-                case FAILED -> "Falló: " + task.failure();
-                case CANCELLED -> "Cancelada · lo ya procesado queda hecho";
+                case QUEUED -> I18n.t("En cola · empieza cuando termine la anterior");
+                case COUNTING -> I18n.t("Contando objetos…");
+                case RUNNING -> (task.phase() != null ? task.phase() : I18n.t("En curso")) + " · " + task.threads(ctx.settings().threads) + I18n.t(" hilos");
+                case PAUSED -> I18n.t("En pausa");
+                case DONE -> I18n.t("Completada · ") + task.finishedAt();
+                case DONE_WITH_ERRORS -> I18n.t("Terminada con ") + task.errors() + I18n.t(" errores · ") + task.finishedAt();
+                case FAILED -> I18n.t("Falló: ") + task.failure();
+                case CANCELLED -> I18n.t("Cancelada · lo ya procesado queda hecho");
             };
             status.setText(head + st);
             status.getStyleClass().removeAll("warn-text", "ok-text", "danger-text");
@@ -184,7 +185,7 @@ final class TasksWindow {
 
             StringBuilder sb = new StringBuilder();
             String approx = task.approximateTotals() ? "≈ " : "";
-            sb.append(Fx.num(done)).append(" / ").append(total < 0 ? "?" : approx + Fx.num(total)).append(" objetos");
+            sb.append(Fx.num(done)).append(" / ").append(total < 0 ? "?" : approx + Fx.num(total)).append(I18n.t(" objetos"));
             if (task.totalBytes() >= 0) {
                 sb.append("   ·   ").append(Fx.bytes(task.doneBytes())).append(" / ").append(approx).append(Fx.bytes(task.totalBytes()));
             }
@@ -193,26 +194,26 @@ final class TasksWindow {
                 sb.append("   ·   ").append(Fx.bytes((long) rate)).append("/s");
                 if (rate > 0 && task.totalBytes() > 0) {
                     long remaining = (long) (Math.max(0, task.totalBytes() - task.doneBytes()) / rate);
-                    sb.append(" · quedan ~").append(eta(remaining));
+                    sb.append(I18n.t(" · quedan ~")).append(eta(remaining));
                 }
             }
             if (task.skipped() > 0) {
-                sb.append("   ·   ").append(Fx.num(task.skipped())).append(" omitidos");
+                sb.append("   ·   ").append(Fx.num(task.skipped())).append(I18n.t(" omitidos"));
             }
-            sb.append("   ·   ").append(task.errors()).append(" errores");
+            sb.append("   ·   ").append(task.errors()).append(I18n.t(" errores"));
             stats.setText(sb.toString());
             stats.setVisible(s != BulkTask.State.QUEUED);
             stats.setManaged(s != BulkTask.State.QUEUED);
 
             boolean active = task.isActive();
             vis(pause, s == BulkTask.State.RUNNING || s == BulkTask.State.PAUSED);
-            pause.setText(s == BulkTask.State.PAUSED ? "Reanudar" : "Pausar");
+            pause.setText(s == BulkTask.State.PAUSED ? I18n.t("Reanudar") : I18n.t("Pausar"));
             vis(cancel, active && s != BulkTask.State.QUEUED);
             vis(remove, s == BulkTask.State.QUEUED || !active);
-            remove.setText(active ? "Quitar" : "Ocultar");
+            remove.setText(active ? I18n.t("Quitar") : I18n.t("Ocultar"));
             vis(log, !active || task.errors() > 0);
             vis(retry, task.errors() > 0);
-            retry.setText("Ver " + task.errors() + " fallidos");
+            retry.setText(I18n.t("Ver ") + task.errors() + I18n.t(" fallidos"));
         }
 
         private static void vis(Button b, boolean v) {

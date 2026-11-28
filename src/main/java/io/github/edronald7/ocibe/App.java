@@ -1,5 +1,6 @@
 package io.github.edronald7.ocibe;
 
+import io.github.edronald7.ocibe.core.i18n.I18n;
 import io.github.edronald7.ocibe.core.settings.Settings;
 import io.github.edronald7.ocibe.core.settings.SettingsStore;
 import io.github.edronald7.ocibe.ui.AppContext;
@@ -21,9 +22,10 @@ public final class App extends Application {
         try {
             settings = store.load();
         } catch (RuntimeException e) {
-            Fx.error(null, "La configuración guardada no es válida; se usará una nueva", e);
+            Fx.error(null, I18n.t("La configuración guardada no es válida; se usará una nueva"), e);
             settings = new Settings();
         }
+        io.github.edronald7.ocibe.core.i18n.I18n.init(settings.language);
         AppContext ctx = new AppContext(store, settings);
         ctx.setHostServices(getHostServices());
         Theme.init(settings.theme);

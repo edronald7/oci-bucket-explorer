@@ -1,5 +1,6 @@
 package io.github.edronald7.ocibe.core.tasks;
 
+import io.github.edronald7.ocibe.core.i18n.I18n;
 import io.github.edronald7.ocibe.core.oci.ObjectStorageService;
 
 import java.time.LocalTime;
@@ -216,18 +217,18 @@ public abstract class BulkTask {
             }
             state = State.RUNNING;
             startedNanos = System.nanoTime();
-            log("Inicio · " + title);
+            log(I18n.t("Inicio · ") + title);
             run(threads);
             if (cancelled) {
                 state = State.CANCELLED;
-                log("Cancelada por el usuario");
+                log(I18n.t("Cancelada por el usuario"));
             } else {
                 state = errors.get() > 0 ? State.DONE_WITH_ERRORS : State.DONE;
-                log("Fin · " + doneObjects.get() + " procesados, " + skipped.get() + " omitidos, " + errors.get() + " errores");
+                log(I18n.t("Fin · ") + doneObjects.get() + I18n.t(" procesados, ") + skipped.get() + I18n.t(" omitidos, ") + errors.get() + I18n.t(" errores"));
             }
         } catch (Exception e) {
             failure = e.getMessage();
-            log("FALLÓ: " + e);
+            log(I18n.t("FALLÓ: ") + e);
             state = cancelled ? State.CANCELLED : State.FAILED;
         } finally {
             finishedAt = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));

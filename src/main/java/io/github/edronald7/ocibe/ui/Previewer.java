@@ -1,5 +1,6 @@
 package io.github.edronald7.ocibe.ui;
 
+import io.github.edronald7.ocibe.core.i18n.I18n;
 import io.github.edronald7.ocibe.core.oci.Entry;
 import io.github.edronald7.ocibe.core.preview.CsvSniffer;
 import io.github.edronald7.ocibe.core.preview.ParquetFooter;
@@ -41,19 +42,19 @@ final class Previewer {
         long max = ctx.settings().maxPreviewBytes();
         Entry.Kind kind = entry.kind();
         if (kind == Entry.Kind.OTHER || kind == Entry.Kind.FOLDER) {
-            Fx.info(owner, "Sin vista previa", "Formatos soportados: parquet, csv, csv.gz, txt, txt.gz, log, json.");
+            Fx.info(owner, I18n.t("Sin vista previa"), I18n.t("Formatos soportados: parquet, csv, csv.gz, txt, txt.gz, log, json."));
             return;
         }
         if ("Archive".equalsIgnoreCase(entry.storageTier())) {
-            Fx.info(owner, "Objeto archivado", "Este objeto está en Archive: hay que restaurarlo en OCI antes de poder leerlo.");
+            Fx.info(owner, I18n.t("Objeto archivado"), I18n.t("Este objeto está en Archive: hay que restaurarlo en OCI antes de poder leerlo."));
             return;
         }
         if (entry.size() > max) {
             if (kind == Entry.Kind.PARQUET) {
                 footerOnly();
             } else {
-                Fx.info(owner, "Archivo demasiado grande", "Supera el límite de " + ctx.settings().maxPreviewMb
-                        + " MB para vista previa. Puedes cambiarlo en Configuración o descargarlo.");
+                Fx.info(owner, I18n.t("Archivo demasiado grande"), I18n.t("Supera el límite de ") + ctx.settings().maxPreviewMb
+                        + I18n.t(" MB para vista previa. Puedes cambiarlo en Configuración o descargarlo."));
             }
             return;
         }
@@ -61,7 +62,7 @@ final class Previewer {
     }
 
     private void footerOnly() {
-        Progress p = new Progress("Leyendo el footer del parquet…");
+        Progress p = new Progress(I18n.t("Leyendo el footer del parquet…"));
         p.show();
         Fx.run(() -> {
             Path target = ctx.temp().pathFor(bucket, entry.key() + ".footer");
@@ -71,7 +72,7 @@ final class Previewer {
             ViewerWindow.footerOnly(ctx, owner, bucket, entry, path).show();
         }, err -> {
             p.close();
-            Fx.error(owner, "No se pudo leer el footer", err);
+            Fx.error(owner, I18n.t("No se pudo leer el footer"), err);
         });
     }
 
@@ -80,7 +81,7 @@ final class Previewer {
         try {
             target = ctx.temp().pathFor(bucket, entry.key());
         } catch (IOException e) {
-            Fx.error(owner, "No se pudo preparar temp/", e);
+            Fx.error(owner, I18n.t("No se pudo preparar temp/"), e);
             return;
         }
         // Reutiliza la copia de esta sesión si sigue intacta
@@ -92,7 +93,7 @@ final class Previewer {
         } catch (IOException ignored) {
             // se vuelve a descargar
         }
-        Progress p = new Progress("Descargando a temp/ · " + Fx.bytes(entry.size()));
+        Progress p = new Progress(I18n.t("Descargando a temp/ · ") + Fx.bytes(entry.size()));
         p.show();
         long t0 = System.currentTimeMillis();
         Fx.run(() -> {
@@ -130,7 +131,7 @@ final class Previewer {
             }
         }, err -> {
             p.close();
-            Fx.error(owner, "No se pudo descargar " + entry.name(), err);
+            Fx.error(owner, I18n.t("No se pudo descargar ") + entry.name(), err);
         });
     }
 
@@ -161,7 +162,7 @@ final class Previewer {
             } else {
                 ViewerWindow.csv(ctx, owner, bucket, entry, file, opts, downloadMs).show();
             }
-        }, err -> Fx.error(owner, "No se pudo leer el archivo", err));
+        }, err -> Fx.error(owner, I18n.t("No se pudo leer el archivo"), err));
     }
 
     /** Diálogo de progreso con cancelación. */
@@ -171,22 +172,22 @@ final class Previewer {
         final Label detail = Fx.label("", "muted", "small");
 
         Progress(String text) {
-            super(owner, "Vista previa", 460, 220);
+            super(owner, I18n.t("Vista previa"), 460, 220);
             head(entry.name(), null);
             bar.setMaxWidth(Double.MAX_VALUE);
             body.getChildren().addAll(Fx.label(text), bar, detail);
-            Button cancel = Fx.button("Cancelar");
+            Button cancel = Fx.button(I18n.t("Cancelar"));
             cancel.setOnAction(e -> {
                 cancelled.set(true);
                 close();
             });
-            footer.getChildren().addAll(Fx.label("Copia local de solo lectura · se borra al cerrar la app", "muted", "small"), Fx.spacer(), cancel);
+            footer.getChildren().addAll(Fx.label(I18n.t("Copia local de solo lectura · se borra al cerrar la app"), "muted", "small"), Fx.spacer(), cancel);
             stage.setOnCloseRequest(e -> cancelled.set(true));
         }
 
         void update(long done, long total) {
             bar.setProgress(total > 0 ? done / (double) total : ProgressBar.INDETERMINATE_PROGRESS);
-            detail.setText(Fx.bytes(done) + " de " + Fx.bytes(total));
+            detail.setText(Fx.bytes(done) + I18n.t(" de ") + Fx.bytes(total));
         }
     }
 }

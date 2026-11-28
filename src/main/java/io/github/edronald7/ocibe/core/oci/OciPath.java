@@ -1,5 +1,6 @@
 package io.github.edronald7.ocibe.core.oci;
 
+import io.github.edronald7.ocibe.core.i18n.I18n;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -23,7 +24,7 @@ public record OciPath(String bucket, String namespace, String prefix) {
             String prefix = i < 0 ? "" : t.substring(i + 1);
             return new OciPath(bucket, null, normalizePrefix(prefix));
         }
-        throw new IllegalArgumentException("Ruta no válida. Usa oci://bucket@namespace/prefijo/");
+        throw new IllegalArgumentException(I18n.t("Ruta no válida. Usa oci://bucket@namespace/prefijo/"));
     }
 
     /** Las rutas a carpeta siempre terminan en "/"; la raíz es "". */

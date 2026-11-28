@@ -405,3 +405,15 @@
 .split-pane { -fx-background-color: transparent; -fx-padding: 0; -fx-background-insets: 0; }
 .split-pane > .split-pane-divider { -fx-background-color: -c-border; -fx-padding: 0 0.5 0 0.5; }
 .sidebar, .details { -fx-min-width: 200px; }
+
+/* Filtros por prefijo (árbol y lista): filas estrechas con letra pequeña para ocupar el menor espacio posible */
+.filter-row-label { -fx-font-size: 10.5px; -fx-text-fill: -c-muted; }
+.filter-row-msg { -fx-font-size: 10.5px; -fx-text-fill: -c-muted; }
+.text-field.filter-row-field { -fx-font-size: 11px; -fx-padding: 1 5 1 5; -fx-pref-height: 22px; -fx-min-height: 22px; -fx-max-height: 22px; }
+.text-field.filter-row-field.filter-warn { -fx-border-color: -c-danger; -fx-border-width: 1.5; }
+.button.filter-row-button { -fx-font-size: 10.5px; -fx-padding: 1 8 1 8; -fx-pref-height: 22px; -fx-min-height: 22px; -fx-max-height: 22px; }
+.text-field.filter-row-field.filter-active { -fx-border-color: -c-accent; -fx-border-width: 1.5; }
+.button.filter-row-clear { -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 3; -fx-min-width: 20px; -fx-min-height: 20px; -fx-cursor: hand; }
+.button.filter-row-clear:hover { -fx-background-color: -c-soft; }
+.filter-row-bar { -fx-padding: 3 16 3 16; -fx-background-color: -c-surface-2; -fx-border-color: transparent transparent -c-border transparent; }
+.filter-warn-text { -fx-text-fill: -c-danger; -fx-font-size: 10.5px; }

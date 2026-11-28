@@ -1,5 +1,6 @@
 package io.github.edronald7.ocibe.core.oci;
 
+import io.github.edronald7.ocibe.core.i18n.I18n;
 import com.oracle.bmc.ConfigFileReader;
 
 import java.math.BigInteger;
@@ -38,44 +39,44 @@ public final class AuthDiagnostics {
         ConfigFileReader.ConfigFile cfg;
         try {
             cfg = ConfigFileReader.parse(OciSession.expand(configPath), profile);
-            out.add(new Check(Status.OK, "El perfil " + profile + " se lee correctamente"));
+            out.add(new Check(Status.OK, I18n.t("El perfil ") + profile + I18n.t(" se lee correctamente")));
         } catch (Exception e) {
-            out.add(new Check(Status.FAIL, "No se pudo leer el perfil " + profile + ": " + e.getMessage()));
+            out.add(new Check(Status.FAIL, I18n.t("No se pudo leer el perfil ") + profile + ": " + e.getMessage()));
             return out;
         }
 
         String tenancy = tenancyOverride == null || tenancyOverride.isBlank() ? cfg.get("tenancy") : tenancyOverride.trim();
         out.add(tenancy != null && OCID_TENANCY.matcher(tenancy).matches()
-                ? new Check(Status.OK, "El OCID del tenancy tiene un formato válido")
-                : new Check(Status.FAIL, "El OCID del tenancy no tiene el formato ocid1.tenancy.oc1..xxxx"));
+                ? new Check(Status.OK, I18n.t("El OCID del tenancy tiene un formato válido"))
+                : new Check(Status.FAIL, I18n.t("El OCID del tenancy no tiene el formato ocid1.tenancy.oc1..xxxx")));
         String user = cfg.get("user");
         out.add(user != null && OCID_USER.matcher(user).matches()
-                ? new Check(Status.OK, "El OCID del usuario tiene un formato válido")
-                : new Check(Status.FAIL, "El OCID del usuario no tiene el formato ocid1.user.oc1..xxxx"));
+                ? new Check(Status.OK, I18n.t("El OCID del usuario tiene un formato válido"))
+                : new Check(Status.FAIL, I18n.t("El OCID del usuario no tiene el formato ocid1.user.oc1..xxxx")));
 
         String keyFile = cfg.get("key_file");
         if (keyFile == null) {
-            out.add(new Check(Status.FAIL, "El perfil no define key_file"));
+            out.add(new Check(Status.FAIL, I18n.t("El perfil no define key_file")));
             return out;
         }
         Path key = Path.of(OciSession.expand(keyFile));
         if (!Files.isReadable(key)) {
-            out.add(new Check(Status.FAIL, "No se encuentra o no se puede leer la clave privada: " + key));
+            out.add(new Check(Status.FAIL, I18n.t("No se encuentra o no se puede leer la clave privada: ") + key));
             return out;
         }
-        out.add(new Check(Status.OK, "La clave privada existe y se puede leer"));
+        out.add(new Check(Status.OK, I18n.t("La clave privada existe y se puede leer")));
 
         try {
             String fp = fingerprintOf(Files.readString(key));
             if (fp == null) {
-                out.add(new Check(Status.UNKNOWN, "No se pudo verificar el fingerprint (clave cifrada o en formato PKCS#1)"));
+                out.add(new Check(Status.UNKNOWN, I18n.t("No se pudo verificar el fingerprint (clave cifrada o en formato PKCS#1)")));
             } else if (fp.equalsIgnoreCase(cfg.get("fingerprint") == null ? "" : cfg.get("fingerprint").trim())) {
-                out.add(new Check(Status.OK, "El fingerprint del perfil corresponde a la clave privada"));
+                out.add(new Check(Status.OK, I18n.t("El fingerprint del perfil corresponde a la clave privada")));
             } else {
-                out.add(new Check(Status.FAIL, "El fingerprint del perfil NO corresponde a la clave privada (la clave es " + fp + ")"));
+                out.add(new Check(Status.FAIL, I18n.t("El fingerprint del perfil NO corresponde a la clave privada (la clave es ") + fp + ")"));
             }
         } catch (Exception e) {
-            out.add(new Check(Status.UNKNOWN, "No se pudo verificar el fingerprint: " + e.getMessage()));
+            out.add(new Check(Status.UNKNOWN, I18n.t("No se pudo verificar el fingerprint: ") + e.getMessage()));
         }
         return out;
     }

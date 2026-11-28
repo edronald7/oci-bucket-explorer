@@ -1,5 +1,6 @@
 package io.github.edronald7.ocibe.core.oci;
 
+import io.github.edronald7.ocibe.core.i18n.I18n;
 import java.time.Instant;
 import java.util.Locale;
 
@@ -98,11 +99,11 @@ public final class Entry {
     public String typeLabel() {
         String n = key.toLowerCase(Locale.ROOT);
         return switch (kind()) {
-            case FOLDER -> Boolean.TRUE.equals(delta) ? "Tabla Delta" : "Carpeta";
+            case FOLDER -> Boolean.TRUE.equals(delta) ? I18n.t("Tabla Delta") : I18n.t("Carpeta");
             case PARQUET -> "Parquet";
             case CSV -> n.endsWith(".gz") ? "CSV (gzip)" : "CSV";
-            case TEXT -> n.endsWith(".gz") ? "Texto (gzip)" : n.endsWith(".json") ? "JSON" : "Texto";
-            case OTHER -> n.endsWith(".gz") ? "Comprimido (gzip)" : "Objeto";
+            case TEXT -> n.endsWith(".gz") ? I18n.t("Texto (gzip)") : n.endsWith(".json") ? "JSON" : I18n.t("Texto");
+            case OTHER -> n.endsWith(".gz") ? I18n.t("Comprimido (gzip)") : I18n.t("Objeto");
         };
     }
 

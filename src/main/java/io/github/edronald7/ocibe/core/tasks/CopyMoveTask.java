@@ -1,5 +1,6 @@
 package io.github.edronald7.ocibe.core.tasks;
 
+import io.github.edronald7.ocibe.core.i18n.I18n;
 import com.oracle.bmc.model.BmcException;
 import io.github.edronald7.ocibe.core.oci.ObjectStorageService;
 
@@ -80,7 +81,7 @@ public class CopyMoveTask extends BulkTask {
         forEachObject(os, srcRegion, srcBucket, items, threads, (key, size, md5) -> {
             String dst = destinationKey(key);
             if (sameBucket && dst.equals(key)) {
-                throw new IllegalArgumentException("origen y destino son el mismo objeto");
+                throw new IllegalArgumentException(I18n.t("origen y destino son el mismo objeto"));
             }
             if (conflict == Conflict.SKIP_IDENTICAL) {
                 ObjectStorageService.ObjectHead h = os.head(dstRegion, dstBucket, dst);

@@ -1,5 +1,6 @@
 package io.github.edronald7.ocibe.core.tasks;
 
+import io.github.edronald7.ocibe.core.i18n.I18n;
 import io.github.edronald7.ocibe.core.oci.ObjectStorageService;
 
 import java.io.IOException;
@@ -26,7 +27,7 @@ public final class UploadTask extends BulkTask {
     private final List<LocalFile> files = new ArrayList<>();
 
     public UploadTask(ObjectStorageService os, String region, String bucket, String prefix, List<Path> sources) {
-        super("SUBIR", sources.size() + " elemento(s) → " + bucket + "/" + prefix, region);
+        super("SUBIR", sources.size() + I18n.t(" elemento(s) → ") + bucket + "/" + prefix, region);
         this.os = os;
         this.region = region;
         this.bucket = bucket;

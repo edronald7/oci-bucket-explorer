@@ -34,6 +34,7 @@ public final class SnapshotRunner {
         List<String> steps = new ArrayList<>(List.of(args).subList(3, args.length));
         Platform.startup(() -> {
             AppContext ctx = new AppContext(store, store.load());
+            io.github.edronald7.ocibe.core.i18n.I18n.init(ctx.settings().language);
             Theme.init(ctx.settings().theme);
             runSteps(out, steps, 0);
             try {
@@ -86,6 +87,18 @@ public final class SnapshotRunner {
                                     System.out.println("clickcss " + s);
                                 } else {
                                     System.out.println("NO ENCONTRADO css: " + s + " (" + found.size() + ")");
+                                }
+                            } else if (s.startsWith("uri:") || s.startsWith("treefilter:") || s.startsWith("listfilter:")) {
+                                // escribe en la barra de ruta o en un filtro y lo aplica (Enter)
+                                String sel = s.startsWith("uri:") ? ".path-box .text-field"
+                                        : s.startsWith("treefilter:") ? ".sidebar .filter-row-field" : ".filter-row-bar .filter-row-field";
+                                String text = s.substring(s.indexOf(':') + 1);
+                                for (Window w : new ArrayList<>(Window.getWindows())) {
+                                    if (w.getScene() != null && w.getScene().getRoot().lookup(sel) instanceof javafx.scene.control.TextField tf) {
+                                        tf.setText(text);
+                                        tf.fireEvent(new javafx.event.ActionEvent());
+                                        System.out.println("texto " + sel + " = " + text);
+                                    }
                                 }
                             } else if (s.equals("scroll:bottom")) {
                                 for (Window w : new ArrayList<>(Window.getWindows())) {
@@ -176,7 +189,7 @@ public final class SnapshotRunner {
     }
 
     private static boolean clickIn(Node n, String text) {
-        if (n instanceof Button b && !b.isDisabled() && matches(b, text)) {
+        if (n instanceof Button b && !b.isDisabled() && b.isVisible() && matches(b, text)) {
             b.fire();
             return true;
         }

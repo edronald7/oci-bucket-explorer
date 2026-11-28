@@ -33,16 +33,18 @@ El tema sigue al sistema operativo (claro u oscuro) y cambia en vivo. El botón 
 ### 1. Explorador principal
 
 - **Barra superior:** logo, Perfil, Región y Compartment (con **+** para agregar uno por OCID), indicador de tareas, tema, Acerca de, Configuración y Salir.
-- **Barra de navegación:** Atrás/Adelante/Subir/Actualizar, ruta `oci://` editable y copiable, y el filtro por prefijo marcado "SERVIDOR" para dejar claro que hace una consulta.
+- **Barra de navegación:** Atrás/Adelante/Subir/Actualizar y la ruta `oci://`, editable y copiable.
 - **Barra lateral (redimensionable):**
   - Favoritos, con **+** para guardar la ruta actual.
   - Buckets del compartment, con menú contextual para abrir, replicar o mover el bucket y copiar su URI.
-  - Árbol de carpetas cargado por partes.
+  - Árbol de carpetas progresivo (10 por carga), con "Mostrar más…" para seguir.
+  - Debajo de ÁRBOL, `Filtro por prefijo: [____] Aplicar ✕` en una fila estrecha con letra pequeña, siempre visible. Filtra solo las carpetas de la raíz del bucket en el árbol, se conserva al navegar (borde azul mientras está activo) y se quita con la ✕ o al cambiar de bucket.
 - **Lista:**
   - Carpetas primero, con la insignia **DELTA** en las tablas Delta.
   - Los tamaños que superan el límite de vista previa aparecen resaltados.
   - Menú contextual con todas las operaciones y zona para subir archivos arrastrándolos.
-  - Al pie, el estado de paginación y el botón "Cargar más".
+  - Carga progresiva (25 por carga) y, al pie, el estado y el botón "Cargar más…".
+  - Cuando la carpeta tiene más elementos por cargar aparece, debajo de Copiar/Mover…, una fila baja con letra pequeña: `Filtro por prefijo: [24 caracteres] Aplicar` y un mensaje. Solo filtra la lista y se quita al cambiar de carpeta.
 - **Panel de detalles** (redimensionable), según lo seleccionado:
   - **Archivo con vista previa:** "Abrir vista previa" y una nota de privacidad.
   - **Parquet de más de 100 MB:** aviso y "Ver esquema y metadata" (solo el footer).
@@ -68,7 +70,9 @@ El tema sigue al sistema operativo (claro u oscuro) y cambia en vivo. El botón 
 1. **Conexión:** archivo de configuración, perfil, datos leídos del perfil, tenancy, región y namespace editables, "Probar conexión" y el diagnóstico de credenciales si OCI responde 401.
 2. **Regiones y compartments:** listas editables (agregar, quitar, por defecto), "Detectar regiones suscritas", "Buscar en OCI…" con filtro y "Verificar acceso". Indica la ruta de `config.ini`.
 3. **Carpeta temporal:** ubicación, tarjeta de privacidad y tamaño máximo de vista previa.
-4. **Preferencias:** elementos por página, detección de Delta, conteo antes de operar, objetos ocultos (`_SUCCESS`, `.crc`), hilos de la cola y tema.
+4. **Preferencias:** carga de carpetas y objetos (por carga y tope de peticiones, para el árbol y para la lista), detección de Delta, conteo antes de operar, objetos ocultos (`_SUCCESS`, `.crc`), hilos de la cola, idioma y tema.
+
+El selector *Idioma / Language* también está en la barra lateral del asistente desde la primera pantalla, y al cambiarlo el asistente se redibuja en ese idioma sin perder lo escrito.
 
 ### 4. Copiar / Mover
 
@@ -111,7 +115,7 @@ El tema sigue al sistema operativo (claro u oscuro) y cambia en vivo. El botón 
 | Atajo | Acción |
 |---|---|
 | `Ctrl/Cmd+L` | Enfocar la barra de ruta |
-| `Ctrl/Cmd+F` | Enfocar el filtro por prefijo |
+| `Ctrl/Cmd+F` | Mostrar y enfocar el filtro por prefijo de la lista |
 | `Enter` / doble clic | Abrir carpeta o vista previa |
 | `Backspace` o `Cmd+↑` | Subir un nivel |
 | `Espacio` | Vista previa del archivo seleccionado |

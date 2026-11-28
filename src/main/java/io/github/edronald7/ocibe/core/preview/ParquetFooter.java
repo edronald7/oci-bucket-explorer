@@ -1,5 +1,6 @@
 package io.github.edronald7.ocibe.core.preview;
 
+import io.github.edronald7.ocibe.core.i18n.I18n;
 import io.github.edronald7.ocibe.core.oci.ObjectStorageService;
 
 import java.io.IOException;
@@ -20,7 +21,7 @@ public final class ParquetFooter {
 
     public static Path fetch(ObjectStorageService os, String region, String bucket, String key, long size, Path target) throws IOException {
         if (size < 12) {
-            throw new IOException("El archivo es demasiado pequeño para ser parquet");
+            throw new IOException(I18n.t("El archivo es demasiado pequeño para ser parquet"));
         }
         byte[] tail = os.readRange(region, bucket, key, size - 8, size - 1);
         long footerStart = footerStart(tail, size);
@@ -43,11 +44,11 @@ public final class ParquetFooter {
     /** Posición donde empieza el footer, a partir de los últimos 8 bytes del archivo. */
     static long footerStart(byte[] last8, long size) throws IOException {
         if (!"PAR1".equals(new String(last8, 4, 4, StandardCharsets.US_ASCII))) {
-            throw new IOException("No es un archivo parquet válido (falta la marca PAR1 al final)");
+            throw new IOException(I18n.t("No es un archivo parquet válido (falta la marca PAR1 al final)"));
         }
         int len = ByteBuffer.wrap(last8, 0, 4).order(ByteOrder.LITTLE_ENDIAN).getInt();
         if (len <= 0 || len > size - 12) {
-            throw new IOException("Footer de parquet no válido");
+            throw new IOException(I18n.t("Footer de parquet no válido"));
         }
         return size - 8 - len;
     }

@@ -1,5 +1,6 @@
 package io.github.edronald7.ocibe.core.settings;
 
+import io.github.edronald7.ocibe.core.i18n.I18n;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 
@@ -66,7 +67,7 @@ public final class SettingsStore {
             try {
                 s = MAPPER.readValue(file.toFile(), Settings.class);
             } catch (IOException e) {
-                throw new UncheckedIOException("No se pudo leer " + file, e);
+                throw new UncheckedIOException(I18n.t("No se pudo leer ") + file, e);
             }
         }
         reloadIni(s);
@@ -80,7 +81,7 @@ public final class SettingsStore {
             s.connections.clear();
             s.connections.putAll(IniConfig.read(ini));
         } catch (IOException e) {
-            throw new UncheckedIOException("No se pudo leer " + ini, e);
+            throw new UncheckedIOException(I18n.t("No se pudo leer ") + ini, e);
         }
     }
 
@@ -112,7 +113,7 @@ public final class SettingsStore {
             MAPPER.writeValue(file.toFile(), settings);
             IniConfig.write(ini, settings.connections);
         } catch (IOException e) {
-            throw new UncheckedIOException("No se pudo guardar la configuración en " + file.getParent(), e);
+            throw new UncheckedIOException(I18n.t("No se pudo guardar la configuración en ") + file.getParent(), e);
         }
     }
 
@@ -121,7 +122,7 @@ public final class SettingsStore {
         try {
             IniConfig.write(ini, connections);
         } catch (IOException e) {
-            throw new UncheckedIOException("No se pudo guardar " + ini, e);
+            throw new UncheckedIOException(I18n.t("No se pudo guardar ") + ini, e);
         }
     }
 }

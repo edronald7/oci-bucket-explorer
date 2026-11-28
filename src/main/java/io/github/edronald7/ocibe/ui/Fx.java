@@ -1,5 +1,6 @@
 package io.github.edronald7.ocibe.ui;
 
+import io.github.edronald7.ocibe.core.i18n.I18n;
 import com.oracle.bmc.model.BmcException;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
@@ -31,7 +32,10 @@ import java.util.function.Consumer;
 /** Utilidades de UI: trabajo en segundo plano, formatos y diálogos simples. */
 public final class Fx {
 
-    public static final Locale ES = Locale.forLanguageTag("es-ES");
+    /** Locale del idioma de la interfaz (números con . o , según el idioma). */
+    public static Locale locale() {
+        return I18n.locale();
+    }
 
     private static final ExecutorService IO = Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(r, "ocibe-io");
@@ -39,7 +43,9 @@ public final class Fx {
         return t;
     });
 
-    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.systemDefault());
+    private static DateTimeFormatter dateFormat() {
+        return DateTimeFormatter.ofPattern(I18n.isEnglish() ? "yyyy-MM-dd HH:mm" : "dd/MM/yyyy HH:mm").withZone(ZoneId.systemDefault());
+    }
 
     private Fx() {
     }
@@ -81,7 +87,7 @@ public final class Fx {
     // ------------------------------------------------------------ formatos
 
     public static String num(long n) {
-        return NumberFormat.getIntegerInstance(ES).format(n);
+        return NumberFormat.getIntegerInstance(locale()).format(n);
     }
 
     public static String bytes(long b) {
@@ -98,12 +104,12 @@ public final class Fx {
             v /= 1024;
             i++;
         } while (v >= 1024 && i < units.length - 1);
-        DecimalFormat f = new DecimalFormat(v >= 100 ? "0" : "0.0", DecimalFormatSymbols.getInstance(ES));
+        DecimalFormat f = new DecimalFormat(v >= 100 ? "0" : "0.0", DecimalFormatSymbols.getInstance(locale()));
         return f.format(v) + " " + units[i];
     }
 
     public static String date(Instant i) {
-        return i == null ? "—" : DATE.format(i);
+        return i == null ? "—" : dateFormat().format(i);
     }
 
     public static String message(Throwable t) {
@@ -113,13 +119,13 @@ public final class Fx {
         }
         if (c instanceof BmcException b) {
             String hint = switch (b.getStatusCode()) {
-                case 401 -> " · OCI no reconoce la combinación usuario + tenancy + clave del perfil.";
+                case 401 -> I18n.t(" · OCI no reconoce la combinación usuario + tenancy + clave del perfil.");
                 case 404 -> "NamespaceNotFound".equals(b.getServiceCode())
-                        ? " · OCI responde así cuando no tienes permiso sobre los buckets de ese compartment."
-                        : " · No existe o no tienes permisos para verlo.";
-                case 409 -> " · Conflicto: el recurso ya existe o está cambiando.";
-                case 412 -> " · El objeto ya existe en el destino.";
-                case 429 -> " · Demasiadas peticiones, inténtalo en unos segundos.";
+                        ? I18n.t(" · OCI responde así cuando no tienes permiso sobre los buckets de ese compartment.")
+                        : I18n.t(" · No existe o no tienes permisos para verlo.");
+                case 409 -> I18n.t(" · Conflicto: el recurso ya existe o está cambiando.");
+                case 412 -> I18n.t(" · El objeto ya existe en el destino.");
+                case 429 -> I18n.t(" · Demasiadas peticiones, inténtalo en unos segundos.");
                 default -> "";
             };
             // El mensaje del SDK incluye request id, endpoint y consejos genéricos: nos quedamos con la primera frase.

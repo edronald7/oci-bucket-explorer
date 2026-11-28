@@ -1,5 +1,6 @@
 package io.github.edronald7.ocibe.core.oci;
 
+import io.github.edronald7.ocibe.core.i18n.I18n;
 import com.oracle.bmc.ConfigFileReader;
 import com.oracle.bmc.Region;
 import com.oracle.bmc.auth.AuthenticationDetailsProvider;
@@ -83,7 +84,7 @@ public final class OciSession implements AutoCloseable {
             }
             this.namespace = blank(namespace) ? null : namespace.trim();
         } catch (IOException e) {
-            throw new UncheckedIOException("No se pudo leer " + this.configPath, e);
+            throw new UncheckedIOException(I18n.t("No se pudo leer ") + this.configPath, e);
         }
     }
 
@@ -213,9 +214,9 @@ public final class OciSession implements AutoCloseable {
         List<CompartmentInfo> out = new ArrayList<>();
         String rootName;
         try {
-            rootName = tenancyName() + " (raíz)";
+            rootName = tenancyName() + I18n.t(" (raíz)");
         } catch (RuntimeException e) {
-            rootName = "(raíz)";
+            rootName = I18n.t("(raíz)");
         }
         out.add(new CompartmentInfo(tenancyId(), rootName, null, 0));
         addChildren(tenancyId(), 1, byParent, out);

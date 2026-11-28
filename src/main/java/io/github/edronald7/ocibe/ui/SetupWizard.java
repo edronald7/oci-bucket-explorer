@@ -1,5 +1,6 @@
 package io.github.edronald7.ocibe.ui;
 
+import io.github.edronald7.ocibe.core.i18n.I18n;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.edronald7.ocibe.core.oci.OciSession;
 import io.github.edronald7.ocibe.core.settings.Settings;
@@ -47,8 +48,8 @@ final class SetupWizard {
     private final VBox steps = new VBox(4);
     private final VBox content = new VBox(24);
     private final Label stepLabel = Fx.label("", "muted", "small");
-    private final Button backBtn = Fx.button("Atrás");
-    private final Button nextBtn = Fx.button("Continuar", "btn-primary");
+    private final Button backBtn = Fx.button(I18n.t("Atrás"));
+    private final Button nextBtn = Fx.button(I18n.t("Continuar"), "btn-primary");
     private int step = 1;
     private boolean saved;
 
@@ -76,24 +77,38 @@ final class SetupWizard {
     private final TextField tempField = new TextField();
     private final ComboBox<Integer> maxPreview = new ComboBox<>();
     // paso 4
-    private final ComboBox<Integer> pageSize = new ComboBox<>();
+    private final javafx.scene.control.Spinner<Integer> treeBatch = new javafx.scene.control.Spinner<>(1, 500, 10);
+    private final javafx.scene.control.Spinner<Integer> treeMaxReq = new javafx.scene.control.Spinner<>(1, 200, 15);
+    private final javafx.scene.control.Spinner<Integer> listBatch = new javafx.scene.control.Spinner<>(1, 5000, 25);
+    private final javafx.scene.control.Spinner<Integer> listMaxReq = new javafx.scene.control.Spinner<>(1, 300, 30);
+    private final ComboBox<String> languageBox = new ComboBox<>();
     private final CheckBox detectDelta = new CheckBox();
-    private final CheckBox countFirst = new CheckBox("Contar objetos antes de copiar, mover o eliminar carpetas");
+    private final CheckBox countFirst = new CheckBox(I18n.t("Contar objetos antes de copiar, mover o eliminar carpetas"));
     private final CheckBox showHidden = new CheckBox();
     private final ComboBox<Integer> threads = new ComboBox<>();
     private final ComboBox<Theme.Mode> themeBox = new ComboBox<>();
+    /** Idioma: en Preferencias y, para el primer arranque, también en la barra lateral del asistente. */
+    private final ComboBox<String> sideLanguageBox = new ComboBox<>();
+    private final Window owner;
+    private final int startStep;
+    private SetupWizard reopened;
 
     SetupWizard(AppContext ctx, Window owner, boolean editMode) {
+        this(ctx, owner, editMode, copyOf(ctx.settings()), 1);
+    }
+
+    /** Reabre el asistente con el estado ya escrito (al cambiar de idioma, para redibujarlo en el nuevo idioma). */
+    private SetupWizard(AppContext ctx, Window owner, boolean editMode, Settings state, int startStep) {
         this.ctx = ctx;
         this.editMode = editMode;
-        ObjectMapper m = new ObjectMapper();
-        this.s = m.convertValue(ctx.settings(), Settings.class);
-        ctx.settings().connections.forEach((k, v) -> s.connections.put(k, m.convertValue(v, Settings.Connection.class)));
+        this.owner = owner;
+        this.startStep = startStep;
+        this.s = state;
         if (owner != null) {
             stage.initOwner(owner);
             stage.initModality(Modality.WINDOW_MODAL);
         }
-        stage.setTitle(editMode ? "Configuración" : "Configuración inicial");
+        stage.setTitle(editMode ? I18n.t("Configuración") : I18n.t("Configuración inicial"));
 
         BorderPane root = new BorderPane();
         root.setLeft(sidebar());
@@ -123,12 +138,65 @@ final class SetupWizard {
         Fx.style(root);
         stage.setScene(scene);
         initFields();
-        go(1);
+        stage.addEventHandler(javafx.stage.WindowEvent.WINDOW_HIDDEN, e -> {
+            if (!saved && reopened == null) {
+                I18n.init(ctx.settings().language); // cancelado: vuelve el idioma guardado
+            }
+        });
+        go(startStep);
+    }
+
+    private static Settings copyOf(Settings src) {
+        ObjectMapper m = new ObjectMapper();
+        Settings c = m.convertValue(src, Settings.class);
+        src.connections.forEach((k, v) -> c.connections.put(k, m.convertValue(v, Settings.Connection.class)));
+        return c;
     }
 
     boolean showAndWait() {
         stage.showAndWait();
+        if (reopened != null) {
+            return reopened.showAndWait();
+        }
         return saved;
+    }
+
+    /** Cambia el idioma al instante: guarda lo escrito, aplica el idioma y reabre el asistente en el mismo paso. */
+    private void switchLanguage(String value) {
+        String v = value == null ? "" : value;
+        if (v.equals(s.language)) {
+            return;
+        }
+        collect();
+        s.language = v;
+        if (I18n.resolve(v).equals(I18n.lang())) {
+            languageBox.setValue(v);
+            sideLanguageBox.setValue(v);
+            return;
+        }
+        I18n.init(v);
+        reopened = new SetupWizard(ctx, owner, editMode, s, step);
+        stage.close();
+    }
+
+    private void setupLanguageBox(ComboBox<String> box) {
+        box.getItems().setAll("", I18n.ES, I18n.EN);
+        box.setConverter(new javafx.util.StringConverter<>() {
+            @Override
+            public String toString(String v) {
+                if (v == null || v.isEmpty()) {
+                    return I18n.t("Según el sistema operativo");
+                }
+                return I18n.EN.equals(v) ? I18n.t("English") : I18n.t("Español");
+            }
+
+            @Override
+            public String fromString(String v) {
+                return null;
+            }
+        });
+        box.setValue(s.language == null ? "" : s.language);
+        box.setOnAction(e -> switchLanguage(box.getValue()));
     }
 
     // ------------------------------------------------------------ estructura
@@ -138,9 +206,12 @@ final class SetupWizard {
         side.getStyleClass().add("wizard-side");
         side.setPrefWidth(300);
         javafx.scene.image.ImageView title = Brand.logo(60);
-        Label desc = Fx.label("Se guarda en ~/.oci-bucket-explorer/settings.json y puedes cambiarla después desde el engranaje.", "muted", "small");
+        Label desc = Fx.label(I18n.t("Se guarda en ~/.oci-bucket-explorer/settings.json y puedes cambiarla después desde el engranaje."), "muted", "small");
         desc.setWrapText(true);
-        side.getChildren().addAll(title, desc, steps);
+        setupLanguageBox(sideLanguageBox);
+        sideLanguageBox.setMaxWidth(Double.MAX_VALUE);
+        Label langLabel = Fx.label(I18n.t("Idioma / Language"), "muted", "small");
+        side.getChildren().addAll(title, desc, new VBox(4, langLabel, sideLanguageBox), steps);
         return side;
     }
 
@@ -155,7 +226,7 @@ final class SetupWizard {
             if (done || cur) {
                 dot.getStyleClass().add("on");
             }
-            VBox text = new VBox(1, Fx.label(TITLES[i - 1], "bold"), Fx.label(SUBS[i - 1], "muted", "small"));
+            VBox text = new VBox(1, Fx.label(I18n.t(TITLES[i - 1]), "bold"), Fx.label(I18n.t(SUBS[i - 1]), "muted", "small"));
             Button b = new Button();
             b.setGraphic(Fx.row(12, dot, text));
             b.getStyleClass().setAll("button", "step-item");
@@ -177,9 +248,9 @@ final class SetupWizard {
             case 3 -> step3();
             default -> step4();
         });
-        stepLabel.setText("Paso " + step + " de 4");
+        stepLabel.setText(I18n.t("Paso ") + step + I18n.t(" de 4"));
         backBtn.setDisable(step == 1);
-        nextBtn.setText(step < 4 ? "Continuar" : editMode ? "Guardar" : "Empezar a explorar");
+        nextBtn.setText(step < 4 ? I18n.t("Continuar") : editMode ? I18n.t("Guardar") : I18n.t("Empezar a explorar"));
     }
 
     private static Node heading(String title, String sub) {
@@ -224,19 +295,25 @@ final class SetupWizard {
         connRegion.setPrefWidth(320);
         connRegion.valueProperty().addListener((o, a, b) -> clearTest());
         namespaceField.getStyleClass().add("mono");
-        namespaceField.setPromptText("Se detecta al probar la conexión (opcional)");
+        namespaceField.setPromptText(I18n.t("Se detecta al probar la conexión (opcional)"));
         tempField.setText(s.tempDir);
         tempField.getStyleClass().add("mono");
         tempField.textProperty().addListener((o, a, b) -> s.tempDir = b);
         maxPreview.getItems().addAll(50, 100, 250, 500);
         maxPreview.setValue(s.maxPreviewMb);
         maxPreview.setConverter(mbConverter(" MB", 100));
-        pageSize.getItems().addAll(500, 1000, 5000);
-        pageSize.setValue(s.pageSize);
-        pageSize.setConverter(mbConverter("", 1000));
+        treeBatch.getValueFactory().setValue(s.treeBatch);
+        treeMaxReq.getValueFactory().setValue(s.treeMaxRequests);
+        listBatch.getValueFactory().setValue(s.listBatch);
+        listMaxReq.getValueFactory().setValue(s.listMaxRequests);
+        for (javafx.scene.control.Spinner<Integer> sp : List.of(treeBatch, treeMaxReq, listBatch, listMaxReq)) {
+            sp.setEditable(true);
+            sp.setPrefWidth(110);
+        }
         threads.getItems().addAll(4, 8, 16, 32);
         threads.setValue(s.threads);
-        threads.setConverter(mbConverter(" hilos", 16));
+        threads.setConverter(mbConverter(I18n.t(" hilos"), 16));
+        setupLanguageBox(languageBox);
         themeBox.getItems().setAll(Theme.Mode.values());
         themeBox.setValue(Theme.Mode.parse(s.theme));
         themeBox.setConverter(new javafx.util.StringConverter<>() {
@@ -257,6 +334,9 @@ final class SetupWizard {
                 Theme.setMode(Theme.Mode.parse(ctx.settings().theme));
             }
         });
+        // "_" es literal en estos textos (_delta_log, _SUCCESS), no un atajo de teclado
+        detectDelta.setMnemonicParsing(false);
+        showHidden.setMnemonicParsing(false);
         detectDelta.setSelected(s.detectDelta);
         countFirst.setSelected(s.countBeforeOps);
         showHidden.setSelected(s.showHidden);
@@ -267,7 +347,7 @@ final class SetupWizard {
         return new javafx.util.StringConverter<>() {
             @Override
             public String toString(Integer v) {
-                return v == null ? "" : Fx.num(v) + unit + (v == recommended ? " (recomendado)" : "");
+                return v == null ? "" : Fx.num(v) + unit + (v == recommended ? I18n.t(" (recomendado)") : "");
             }
 
             @Override
@@ -294,12 +374,12 @@ final class SetupWizard {
     private Node step1() {
         boolean exists = Files.isRegularFile(Path.of(OciSession.expand(s.configPath)));
         Node status = exists
-                ? Fx.note("✓ Encontrado " + s.configPath + " con " + profileBox.getItems().size() + " perfiles", "ok")
-                : Fx.note("No se encontró el archivo de configuración. Configura el OCI SDK/CLI (oci setup config) o indica otra ruta.", "danger");
-        Button browse = Fx.button("Cambiar…");
+                ? Fx.note(I18n.t("✓ Encontrado ") + s.configPath + I18n.t(" con ") + profileBox.getItems().size() + I18n.t(" perfiles"), "ok")
+                : Fx.note(I18n.t("No se encontró el archivo de configuración. Configura el OCI SDK/CLI (oci setup config) o indica otra ruta."), "danger");
+        Button browse = Fx.button(I18n.t("Cambiar…"));
         browse.setOnAction(e -> {
             FileChooser fc = new FileChooser();
-            fc.setTitle("Archivo de configuración de OCI");
+            fc.setTitle(I18n.t("Archivo de configuración de OCI"));
             File f = fc.showOpenDialog(stage);
             if (f != null) {
                 configField.setText(f.getAbsolutePath());
@@ -308,7 +388,7 @@ final class SetupWizard {
         });
         HBox.setHgrow(configField, Priority.ALWAYS);
 
-        Button resetTenancy = Fx.button("Usar el del perfil", "small-btn");
+        Button resetTenancy = Fx.button(I18n.t("Usar el del perfil"), "small-btn");
         resetTenancy.setOnAction(e -> {
             OciSession.ProfileInfo p = profileInfoOrNull();
             if (p != null) {
@@ -317,25 +397,25 @@ final class SetupWizard {
             }
         });
         HBox.setHgrow(tenancyField, Priority.ALWAYS);
-        Label tenancyHint = Fx.label("Consola de OCI → menú de perfil → Tenancy → OCID. Se guarda solo en esta app; ~/.oci/config no se modifica.", "muted", "small");
+        Label tenancyHint = Fx.label(I18n.t("Consola de OCI → menú de perfil → Tenancy → OCID. Se guarda solo en esta app; ~/.oci/config no se modifica."), "muted", "small");
         tenancyHint.setWrapText(true);
-        Label nsHint = Fx.label("Consola → Tenancy → Object Storage namespace. Si lo dejas vacío se obtiene al probar la conexión.", "muted", "small");
+        Label nsHint = Fx.label(I18n.t("Consola → Tenancy → Object Storage namespace. Si lo dejas vacío se obtiene al probar la conexión."), "muted", "small");
         nsHint.setWrapText(true);
         VBox connCard = card(
-                Fx.label("Datos de conexión", "bold"),
+                Fx.label(I18n.t("Datos de conexión"), "bold"),
                 field("Tenancy (OCID)", Fx.row(8, tenancyField, resetTenancy)), tenancyHint,
-                field("Región para conectar", connRegion),
-                field("Namespace de Object Storage", namespaceField), nsHint);
+                field(I18n.t("Región para conectar"), connRegion),
+                field(I18n.t("Namespace de Object Storage"), namespaceField), nsHint);
 
-        Button test = Fx.button("Probar conexión", "btn-primary");
+        Button test = Fx.button(I18n.t("Probar conexión"), "btn-primary");
         test.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         test.setOnAction(e -> testConnection(test));
         testResult.setWrapText(true);
         return new VBox(24,
-                heading("Conexión a OCI", "Usamos la clave y el usuario de tu perfil del SDK. Confirma o corrige el tenancy antes de probar."),
+                heading(I18n.t("Conexión a OCI"), I18n.t("Usamos la clave y el usuario de tu perfil del SDK. Confirma o corrige el tenancy antes de probar.")),
                 status,
-                field("Archivo de configuración", Fx.row(8, configField, browse)),
-                field("Perfil", profileBox),
+                field(I18n.t("Archivo de configuración"), Fx.row(8, configField, browse)),
+                field(I18n.t("Perfil"), profileBox),
                 profileInfo,
                 connCard,
                 new VBox(10, test, testResult),
@@ -384,12 +464,12 @@ final class SetupWizard {
             GridPane g = new GridPane();
             g.setHgap(12);
             g.setVgap(10);
-            addRow(g, 0, "Usuario", abbreviate(p.user()));
+            addRow(g, 0, I18n.t("Usuario"), abbreviate(p.user()));
             addRow(g, 1, "Fingerprint", p.fingerprint());
-            addRow(g, 2, "Tenancy del perfil", abbreviate(p.tenancy()));
-            profileInfo.getChildren().add(card(Fx.label("Leído del perfil (no se modifica)", "muted", "small"), g));
+            addRow(g, 2, I18n.t("Tenancy del perfil"), abbreviate(p.tenancy()));
+            profileInfo.getChildren().add(card(Fx.label(I18n.t("Leído del perfil (no se modifica)"), "muted", "small"), g));
         } catch (RuntimeException ex) {
-            profileInfo.getChildren().add(Fx.note("No se pudo leer el perfil: " + Fx.message(ex), "danger"));
+            profileInfo.getChildren().add(Fx.note(I18n.t("No se pudo leer el perfil: ") + Fx.message(ex), "danger"));
         }
     }
 
@@ -409,7 +489,7 @@ final class SetupWizard {
     private void testConnection(Button btn) {
         btn.setDisable(true);
         clearTest();
-        testResult.setText("Conectando…");
+        testResult.setText(I18n.t("Conectando…"));
         Settings.Connection c = applyConnection();
         String cfg = s.configPath;
         String profile = s.profile;
@@ -423,11 +503,11 @@ final class SetupWizard {
             btn.setDisable(false);
             String typed = namespaceField.getText() == null ? "" : namespaceField.getText().trim();
             if (!typed.isEmpty() && !typed.equals(ns)) {
-                diagBox.getChildren().setAll(Fx.note("El namespace que escribiste (" + typed + ") no coincide con el de OCI (" + ns + "). Se usará el de OCI.", "warn"));
+                diagBox.getChildren().setAll(Fx.note(I18n.t("El namespace que escribiste (") + typed + I18n.t(") no coincide con el de OCI (") + ns + I18n.t("). Se usará el de OCI."), "warn"));
             }
             namespaceField.setText(ns);
             applyConnection();
-            testResult.setText("● Conectado · namespace " + ns + " · " + (System.currentTimeMillis() - t0) + " ms");
+            testResult.setText(I18n.t("● Conectado · namespace ") + ns + " · " + (System.currentTimeMillis() - t0) + " ms");
             testResult.getStyleClass().add("ok-text");
         }, err -> {
             btn.setDisable(false);
@@ -462,7 +542,7 @@ final class SetupWizard {
                 • El usuario está bloqueado o sin acceso a la API, o la clave se generó para otro usuario.
                 Cambiar la región no lo soluciona: el 401 es de identidad, no de región.""", "small");
         causes.setWrapText(true);
-        VBox box = new VBox(10, Fx.label("Diagnóstico de credenciales (local, no se envía nada)", "bold"), list, causes);
+        VBox box = new VBox(10, Fx.label(I18n.t("Diagnóstico de credenciales (local, no se envía nada)"), "bold"), list, causes);
         box.getStyleClass().addAll("card");
         diagBox.getChildren().add(box);
     }
@@ -499,10 +579,10 @@ final class SetupWizard {
         // ---- regiones
         ComboBox<String> addRegion = new ComboBox<>();
         addRegion.setEditable(true);
-        addRegion.setPromptText("Región, ej. sa-santiago-1");
+        addRegion.setPromptText(I18n.t("Región, ej. sa-santiago-1"));
         addRegion.getItems().setAll(connRegion.getItems());
         addRegion.setPrefWidth(260);
-        Button addRegionBtn = Fx.button("Agregar");
+        Button addRegionBtn = Fx.button(I18n.t("Agregar"));
         addRegionBtn.setOnAction(e -> {
             String r = addRegion.getEditor().getText().trim();
             if (!r.isEmpty() && !regionList.contains(r)) {
@@ -511,7 +591,7 @@ final class SetupWizard {
             }
             addRegion.getEditor().clear();
         });
-        Button detect = Fx.button("Detectar regiones suscritas");
+        Button detect = Fx.button(I18n.t("Detectar regiones suscritas"));
         Label detectMsg = Fx.label("", "small", "muted");
         detectMsg.setWrapText(true);
         detect.setOnAction(e -> detectRegions(detect, detectMsg));
@@ -525,13 +605,13 @@ final class SetupWizard {
 
         // ---- compartments
         TextField alias = new TextField();
-        alias.setPromptText("Alias, ej. datalake-prod");
+        alias.setPromptText(I18n.t("Alias, ej. datalake-prod"));
         alias.setPrefWidth(200);
         TextField ocid = new TextField();
         ocid.getStyleClass().add("mono");
         ocid.setPromptText("ocid1.compartment.oc1..aaaa…");
         HBox.setHgrow(ocid, Priority.ALWAYS);
-        Button addComp = Fx.button("Agregar", "btn-primary");
+        Button addComp = Fx.button(I18n.t("Agregar"), "btn-primary");
         Label addMsg = Fx.label("", "small", "danger-text");
         addMsg.setWrapText(true);
         Runnable doAdd = () -> {
@@ -539,15 +619,15 @@ final class SetupWizard {
             String name = io.github.edronald7.ocibe.core.settings.IniConfig.sanitizeAlias(
                     alias.getText() == null || alias.getText().isBlank() ? id.substring(Math.max(0, id.length() - 8)) : alias.getText());
             if (!io.github.edronald7.ocibe.core.settings.IniConfig.COMPARTMENT_OCID.matcher(id).matches()) {
-                addMsg.setText("El OCID debe tener la forma ocid1.compartment.oc1..xxxx (o el OCID del tenancy para la raíz).");
+                addMsg.setText(I18n.t("El OCID debe tener la forma ocid1.compartment.oc1..xxxx (o el OCID del tenancy para la raíz)."));
                 return;
             }
             if (compList.stream().anyMatch(c -> c.id.equals(id))) {
-                addMsg.setText("Ese compartment ya está en la lista.");
+                addMsg.setText(I18n.t("Ese compartment ya está en la lista."));
                 return;
             }
             if (compList.stream().anyMatch(c -> c.name.equals(name))) {
-                addMsg.setText("Ya hay un compartment con el alias «" + name + "».");
+                addMsg.setText(I18n.t("Ya hay un compartment con el alias «") + name + "».");
                 return;
             }
             addMsg.setText("");
@@ -561,42 +641,42 @@ final class SetupWizard {
         };
         addComp.setOnAction(e -> doAdd.run());
         ocid.setOnAction(e -> doAdd.run());
-        Button verify = Fx.button("Verificar acceso");
+        Button verify = Fx.button(I18n.t("Verificar acceso"));
         verify.setOnAction(e -> verifyCompartments());
-        Button search = Fx.button("Buscar en OCI…");
+        Button search = Fx.button(I18n.t("Buscar en OCI…"));
         search.setOnAction(e -> searchCompartments(search));
         renderCompartments();
 
-        Label compHint = Fx.label("OCI identifica cada compartment por su OCID (Consola → Identity → Compartments → OCID). "
-                + "El alias es solo el nombre que verás en la app. No hace falta permiso para listar compartments: "
-                + "basta con que puedas usar los buckets de los que agregues.", "muted", "small");
+        Label compHint = Fx.label(I18n.t("OCI identifica cada compartment por su OCID (Consola → Identity → Compartments → OCID). ")
+                + I18n.t("El alias es solo el nombre que verás en la app. No hace falta permiso para listar compartments: ")
+                + I18n.t("basta con que puedas usar los buckets de los que agregues."), "muted", "small");
         compHint.setWrapText(true);
         TextField iniPath = new TextField(ini.toString());
         iniPath.setEditable(false);
         iniPath.getStyleClass().add("mono");
         HBox.setHgrow(iniPath, Priority.ALWAYS);
-        Button copyPath = Fx.button("Copiar ruta", "small-btn");
+        Button copyPath = Fx.button(I18n.t("Copiar ruta"), "small-btn");
         copyPath.setOnAction(e -> Fx.copy(ini.toString()));
-        Label iniHint = Fx.label("Todo esto se guarda en config.ini (una sección por perfil, como ~/.oci/config). "
-                + "Puedes editarlo a mano cuando quieras; la app lo relee al volver a la ventana principal.", "muted", "small");
+        Label iniHint = Fx.label(I18n.t("Todo esto se guarda en config.ini (una sección por perfil, como ~/.oci/config). ")
+                + I18n.t("Puedes editarlo a mano cuando quieras; la app lo relee al volver a la ventana principal."), "muted", "small");
         iniHint.setWrapText(true);
 
         return new VBox(24,
-                heading("Regiones y compartments", "Agrégalos a mano o búscalos en OCI si tu usuario tiene permiso. Aparecerán en los selectores de la barra superior."),
-                card(Fx.label("Regiones", "bold"), regionRows, Fx.row(8, addRegion, addRegionBtn, Fx.spacer(), detect), detectMsg,
-                        field("Región por defecto (la de conexión)", defaultRegion)),
+                heading(I18n.t("Regiones y compartments"), I18n.t("Agrégalos a mano o búscalos en OCI si tu usuario tiene permiso. Aparecerán en los selectores de la barra superior.")),
+                card(Fx.label(I18n.t("Regiones"), "bold"), regionRows, Fx.row(8, addRegion, addRegionBtn, Fx.spacer(), detect), detectMsg,
+                        field(I18n.t("Región por defecto (la de conexión)"), defaultRegion)),
                 card(Fx.label("Compartments", "bold"), compHint, compRows,
                         Fx.row(8, alias, ocid, addComp), addMsg, Fx.row(8, verify, search), compMessages),
-                card(Fx.label("Archivo de configuración", "bold"), Fx.row(8, iniPath, copyPath), iniHint));
+                card(Fx.label(I18n.t("Archivo de configuración"), "bold"), Fx.row(8, iniPath, copyPath), iniHint));
     }
 
     private void renderRegions() {
         regionRows.getChildren().clear();
         if (regionList.isEmpty()) {
-            regionRows.getChildren().add(Fx.label("Sin regiones: se usará la del perfil.", "muted", "small"));
+            regionRows.getChildren().add(Fx.label(I18n.t("Sin regiones: se usará la del perfil."), "muted", "small"));
         }
         for (String r : List.copyOf(regionList)) {
-            Button remove = Fx.button("Quitar", "small-btn");
+            Button remove = Fx.button(I18n.t("Quitar"), "small-btn");
             remove.setOnAction(e -> {
                 regionList.remove(r);
                 renderRegions();
@@ -612,7 +692,7 @@ final class SetupWizard {
 
     private void detectRegions(Button btn, Label msg) {
         btn.setDisable(true);
-        msg.setText("Consultando…");
+        msg.setText(I18n.t("Consultando…"));
         Settings.Connection c = applyConnection();
         String cfg = s.configPath;
         String profile = s.profile;
@@ -629,11 +709,11 @@ final class SetupWizard {
                     added++;
                 }
             }
-            msg.setText(added + " región(es) agregada(s). Quita las que no uses.");
+            msg.setText(added + I18n.t(" región(es) agregada(s). Quita las que no uses."));
             renderRegions();
         }, err -> {
             btn.setDisable(false);
-            msg.setText("No se pudieron leer las regiones suscritas (" + Fx.message(err) + "). Agrégalas a mano.");
+            msg.setText(I18n.t("No se pudieron leer las regiones suscritas (") + Fx.message(err) + I18n.t("). Agrégalas a mano."));
         });
     }
 
@@ -641,16 +721,16 @@ final class SetupWizard {
         compRows.getChildren().clear();
         defaultCompGroup.getToggles().clear();
         if (compList.isEmpty()) {
-            compRows.getChildren().add(Fx.note("Aún no hay compartments. Agrega al menos uno con su OCID; sin ninguno se usará la raíz del tenancy.", "info"));
+            compRows.getChildren().add(Fx.note(I18n.t("Aún no hay compartments. Agrega al menos uno con su OCID; sin ninguno se usará la raíz del tenancy."), "info"));
             return;
         }
         for (Settings.CompartmentRef c : List.copyOf(compList)) {
-            javafx.scene.control.RadioButton def = new javafx.scene.control.RadioButton("Por defecto");
+            javafx.scene.control.RadioButton def = new javafx.scene.control.RadioButton(I18n.t("Por defecto"));
             def.setToggleGroup(defaultCompGroup);
             def.setSelected(c.id.equals(defaultCompId));
             def.setOnAction(e -> defaultCompId = c.id);
             Label status = compStatus.computeIfAbsent(c.id, k -> Fx.label("", "small"));
-            Button remove = Fx.button("Quitar", "small-btn");
+            Button remove = Fx.button(I18n.t("Quitar"), "small-btn");
             remove.setOnAction(e -> {
                 compList.remove(c);
                 if (c.id.equals(defaultCompId)) {
@@ -690,13 +770,13 @@ final class SetupWizard {
         for (Settings.CompartmentRef ref : List.copyOf(compList)) {
             Label l = compStatus.computeIfAbsent(ref.id, k -> Fx.label("", "small"));
             l.getStyleClass().removeAll("ok-text", "danger-text");
-            l.setText("Verificando en " + region + "…");
+            l.setText(I18n.t("Verificando en ") + region + "…");
             Fx.run(() -> {
                 try (OciSession sess = new OciSession(cfg, profile, c.tenancyId, c.region, c.namespace)) {
                     return new io.github.edronald7.ocibe.core.oci.ObjectStorageService(sess).listBuckets(region, ref.id).size();
                 }
             }, n -> {
-                l.setText("✓ Acceso correcto · " + n + (n == 1 ? " bucket" : " buckets") + " en " + region);
+                l.setText(I18n.t("✓ Acceso correcto · ") + n + (n == 1 ? " bucket" : " buckets") + I18n.t(" en ") + region);
                 l.getStyleClass().add("ok-text");
             }, err -> {
                 l.setText("✗ " + Fx.message(err));
@@ -709,7 +789,7 @@ final class SetupWizard {
     /** Opcional: si el usuario puede listar compartments, los ofrece para agregarlos con un clic. */
     private void searchCompartments(Button btn) {
         btn.setDisable(true);
-        compMessages.getChildren().setAll(Fx.label("Buscando compartments…", "muted", "small"));
+        compMessages.getChildren().setAll(Fx.label(I18n.t("Buscando compartments…"), "muted", "small"));
         Settings.Connection c = applyConnection();
         String cfg = s.configPath;
         String profile = s.profile;
@@ -721,7 +801,7 @@ final class SetupWizard {
             btn.setDisable(false);
             VBox box = new VBox(6);
             TextField filter = new TextField();
-            filter.setPromptText("Filtrar " + list.size() + " compartments por nombre…");
+            filter.setPromptText(I18n.t("Filtrar ") + list.size() + I18n.t(" compartments por nombre…"));
             filter.textProperty().addListener((o, a, b) -> {
                 String q = b == null ? "" : b.toLowerCase();
                 for (javafx.scene.Node n : box.getChildren()) {
@@ -734,7 +814,7 @@ final class SetupWizard {
                 if (compList.stream().anyMatch(x -> x.id.equals(ci.id()))) {
                     continue;
                 }
-                Button add = Fx.button("Agregar", "small-btn");
+                Button add = Fx.button(I18n.t("Agregar"), "small-btn");
                 String path = compartmentPath(list, ci);
                 HBox row = Fx.row(10, Fx.label(path), Fx.spacer(), add);
                 row.setUserData(path);
@@ -753,31 +833,31 @@ final class SetupWizard {
             sp.setFitToWidth(true);
             sp.setPrefHeight(260);
             compMessages.getChildren().setAll(box.getChildren().isEmpty()
-                    ? Fx.label("No hay compartments nuevos para agregar.", "muted", "small") : new VBox(8, filter, sp));
+                    ? Fx.label(I18n.t("No hay compartments nuevos para agregar."), "muted", "small") : new VBox(8, filter, sp));
         }, err -> {
             btn.setDisable(false);
-            compMessages.getChildren().setAll(Fx.note("Tu usuario no puede listar compartments (" + Fx.message(err)
-                    + "). No pasa nada: agrégalos a mano con su OCID.", "warn"));
+            compMessages.getChildren().setAll(Fx.note(I18n.t("Tu usuario no puede listar compartments (") + Fx.message(err)
+                    + I18n.t("). No pasa nada: agrégalos a mano con su OCID."), "warn"));
         });
     }
 
     // ------------------------------------------------------------ paso 3
 
     private Node step3() {
-        Button browse = Fx.button("Cambiar…");
+        Button browse = Fx.button(I18n.t("Cambiar…"));
         browse.setOnAction(e -> {
             DirectoryChooser dc = new DirectoryChooser();
-            dc.setTitle("Carpeta temporal");
+            dc.setTitle(I18n.t("Carpeta temporal"));
             File f = dc.showDialog(stage);
             if (f != null) {
                 tempField.setText(new File(f, "temp").getAbsolutePath());
             }
         });
         HBox.setHgrow(tempField, Priority.ALWAYS);
-        Label privacyTitle = Fx.label("Tus datos se quedan en tu equipo", "bold");
+        Label privacyTitle = Fx.label(I18n.t("Tus datos se quedan en tu equipo"), "bold");
         privacyTitle.setStyle("-fx-text-fill: -c-info-text;");
-        Label privacy = Fx.label("Los archivos descargados para vista previa viven solo mientras la aplicación está abierta. "
-                + "No se suben a ningún sitio, y al salir te pediremos confirmación para borrarlos.");
+        Label privacy = Fx.label(I18n.t("Los archivos descargados para vista previa viven solo mientras la aplicación está abierta. ")
+                + I18n.t("No se suben a ningún sitio, y al salir te pediremos confirmación para borrarlos."));
         privacy.setWrapText(true);
         privacy.setStyle("-fx-text-fill: -c-info-text;");
         HBox card = new HBox(14, Icons.stroke(Icons.SHIELD, 20, Color.web("#1B3A6B")), new VBox(6, privacyTitle, privacy));
@@ -785,25 +865,40 @@ final class SetupWizard {
         card.setStyle("-fx-background-color: -c-info-soft; -fx-background-radius: 8;");
         card.setAlignment(Pos.TOP_LEFT);
         return new VBox(24,
-                heading("Carpeta temporal", "Solo se usa cuando abres un archivo para previsualizarlo."),
-                field("Ubicación", Fx.row(8, tempField, browse)),
+                heading(I18n.t("Carpeta temporal"), I18n.t("Solo se usa cuando abres un archivo para previsualizarlo.")),
+                field(I18n.t("Ubicación"), Fx.row(8, tempField, browse)),
                 card,
-                field("Tamaño máximo para vista previa", maxPreview));
+                field(I18n.t("Tamaño máximo para vista previa"), maxPreview));
     }
 
     // ------------------------------------------------------------ paso 4
 
     private Node step4() {
-        detectDelta.setText("Detectar tablas Delta (busca _delta_log/ en las carpetas del nivel actual)");
-        showHidden.setText("Mostrar objetos ocultos (_SUCCESS, .crc, _committed_*)");
-        Label pageHint = Fx.label("Solo se lista el nivel actual; las subcarpetas nunca se recorren hasta que entras en ellas.", "muted", "small");
-        pageHint.setWrapText(true);
+        detectDelta.setText(I18n.t("Detectar tablas Delta (busca _delta_log/ en las carpetas del nivel actual)"));
+        showHidden.setText(I18n.t("Mostrar objetos ocultos (_SUCCESS, .crc, _committed_*)"));
         return new VBox(24,
-                heading("Preferencias de navegación", "Pensadas para buckets de datalake con cientos de miles de carpetas."),
-                new VBox(6, Fx.label("Elementos por página al listar un nivel", "form-label"), pageSize, pageHint),
+                heading(I18n.t("Preferencias de navegación"), I18n.t("Pensadas para buckets de datalake con cientos de miles de carpetas.")),
+                loadingCard(),
                 card(detectDelta, countFirst, showHidden),
-                field("Operaciones en paralelo (cola de tareas)", threads),
-                field("Tema", themeBox));
+                field(I18n.t("Operaciones en paralelo (cola de tareas)"), threads),
+                field(I18n.t("Idioma"), languageBox),
+                field(I18n.t("Tema"), themeBox));
+    }
+
+    /** Cuánto se carga de una vez: OCI cobra el escaneo por objetos, no por carpetas (ver README). */
+    private Node loadingCard() {
+        GridPane g = new GridPane();
+        g.setHgap(14);
+        g.setVgap(10);
+        g.addRow(0, new Label(), Fx.label(I18n.t("Por carga"), "muted", "small"), Fx.label(I18n.t("Máx. peticiones por carga"), "muted", "small"));
+        g.addRow(1, Fx.label(I18n.t("Árbol lateral (carpetas)"), "form-label"), treeBatch, treeMaxReq);
+        g.addRow(2, Fx.label(I18n.t("Lista central (carpetas y objetos)"), "form-label"), listBatch, listMaxReq);
+        Label hint = Fx.label(I18n.t("Los elementos aparecen mientras se cargan. Cada carga se detiene al llegar a la cantidad ")
+                + I18n.t("indicada o al tope de peticiones, lo que ocurra primero; «Mostrar más…» y «Cargar más…» continúan donde ")
+                + I18n.t("se quedó. Solo se lista el nivel actual: las subcarpetas no se recorren. Con carpetas muy grandes, ")
+                + I18n.t("el filtro por prefijo del árbol es lo más eficiente."), "muted", "small");
+        hint.setWrapText(true);
+        return card(Fx.label(I18n.t("Carga de carpetas y objetos"), "bold"), g, hint);
     }
 
     // ------------------------------------------------------------ guardar
@@ -813,7 +908,22 @@ final class SetupWizard {
             go(1);
             return;
         }
-        s.profile = profileBox.getValue();
+        collect();
+        try {
+            ctx.saveSettings(s);
+        } catch (RuntimeException ex) {
+            Fx.error(stage, I18n.t("No se pudo guardar la configuración"), ex);
+            return;
+        }
+        saved = true;
+        stage.close();
+    }
+
+    /** Vuelca a {@code s} lo escrito en todos los pasos (sin guardar). */
+    private void collect() {
+        if (profileBox.getValue() != null) {
+            s.profile = profileBox.getValue();
+        }
         Settings.Connection conn = applyConnection();
         if (s.profile.equals(step2For)) {
             conn.regions = new ArrayList<>(regionList);
@@ -821,7 +931,10 @@ final class SetupWizard {
             conn.defaultCompartmentId = defaultCompId;
         }
         s.maxPreviewMb = maxPreview.getValue();
-        s.pageSize = pageSize.getValue();
+        s.treeBatch = treeBatch.getValue();
+        s.treeMaxRequests = treeMaxReq.getValue();
+        s.listBatch = listBatch.getValue();
+        s.listMaxRequests = listMaxReq.getValue();
         s.threads = threads.getValue();
         s.detectDelta = detectDelta.isSelected();
         s.countBeforeOps = countFirst.isSelected();
@@ -830,13 +943,6 @@ final class SetupWizard {
         if (s.tempDir == null || s.tempDir.isBlank()) {
             s.tempDir = Settings.defaultTempDir();
         }
-        try {
-            ctx.saveSettings(s);
-        } catch (RuntimeException ex) {
-            Fx.error(stage, "No se pudo guardar la configuración", ex);
-            return;
-        }
-        saved = true;
-        stage.close();
+        s.language = languageBox.getValue() == null ? s.language : languageBox.getValue();
     }
 }

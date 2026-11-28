@@ -6,7 +6,7 @@
 
     <groupId>io.github.edronald7</groupId>
     <artifactId>oci-bucket-explorer</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
     <name>OCI Bucket Explorer</name>
     <description>Explorador de buckets de OCI Object Storage para datalakes (JavaFX)</description>
     <url>https://github.com/edronald7/oci-bucket-explorer</url>

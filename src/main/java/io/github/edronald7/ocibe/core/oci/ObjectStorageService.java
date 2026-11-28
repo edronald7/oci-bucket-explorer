@@ -165,38 +165,90 @@ public final class ObjectStorageService {
      * @param filter texto que se concatena al prefijo (filtro resuelto en el servidor)
      */
     public LevelPage listLevel(String region, String bucket, String prefix, String filter, String start, int limit, boolean showHidden) {
-        String p = (prefix == null ? "" : prefix) + (filter == null ? "" : filter);
-        ListObjects lo = os(region).listObjects(ListObjectsRequest.builder()
-                .namespaceName(namespace())
-                .bucketName(bucket)
-                .prefix(p.isEmpty() ? null : p)
-                .delimiter("/")
-                .start(start)
-                .limit(limit)
-                .fields(LIST_FIELDS)
-                .build()).getListObjects();
+        return listLevel(region, bucket, prefix, filter, start, limit, MAX_REQUESTS_PER_PAGE, showHidden, false, null, () -> false);
+    }
 
+    /**
+     * Lista UN nivel de forma progresiva. OCI aplica el limit a los objetos que recorre, no a las carpetas que
+     * devuelve, así que se repiten peticiones (saltando el contenido de cada carpeta ya listada) hasta juntar
+     * {@code target} elementos, gastar {@code maxRequests} peticiones o terminar el nivel, lo que ocurra primero.
+     *
+     * @param foldersOnly solo carpetas (árbol lateral): pide únicamente el nombre y descarta los objetos
+     * @param onBatch     recibe cada lote en cuanto llega, para mostrarlo mientras se sigue cargando (puede ser null)
+     */
+    public LevelPage listLevel(String region, String bucket, String prefix, String filter, String start, int target,
+                               int maxRequests, boolean showHidden, boolean foldersOnly,
+                               java.util.function.Consumer<List<Entry>> onBatch, BooleanSupplier cancelled) {
+        String p = (prefix == null ? "" : prefix) + (filter == null ? "" : filter);
         List<Entry> out = new ArrayList<>();
-        if (lo.getPrefixes() != null) {
-            for (String pre : lo.getPrefixes()) {
-                out.add(Entry.folder(pre));
-            }
-        }
+        java.util.Set<String> seen = new java.util.HashSet<>();
         int hidden = 0;
-        if (lo.getObjects() != null) {
-            for (ObjectSummary o : lo.getObjects()) {
-                if (o.getName().equals(prefix)) {
-                    continue; // marcador de la propia carpeta
+        int requests = 0;
+        String next = start;
+        do {
+            ListObjects lo = os(region).listObjects(ListObjectsRequest.builder()
+                    .namespaceName(namespace())
+                    .bucketName(bucket)
+                    .prefix(p.isEmpty() ? null : p)
+                    .delimiter("/")
+                    .start(next)
+                    .limit(1000)
+                    .fields(foldersOnly ? "name" : LIST_FIELDS)
+                    .build()).getListObjects();
+            requests++;
+            List<Entry> batch = new ArrayList<>();
+            List<String> prefixes = lo.getPrefixes() == null ? List.of() : lo.getPrefixes();
+            for (String pre : prefixes) {
+                if (seen.add(pre)) {
+                    batch.add(Entry.folder(pre));
                 }
-                Entry e = toEntry(o);
-                if (!showHidden && e.isHidden()) {
-                    hidden++;
-                    continue;
+            }
+            if (!foldersOnly && lo.getObjects() != null) {
+                for (ObjectSummary o : lo.getObjects()) {
+                    if (o.getName().equals(prefix) || !seen.add(o.getName())) {
+                        continue; // marcador de la propia carpeta o repetido
+                    }
+                    Entry e = toEntry(o);
+                    if (!showHidden && e.isHidden()) {
+                        hidden++;
+                        continue;
+                    }
+                    batch.add(e);
                 }
-                out.add(e);
+            }
+            out.addAll(batch);
+            if (onBatch != null && !batch.isEmpty()) {
+                onBatch.accept(batch);
+            }
+            next = nextStart(lo.getNextStartWith(), prefixes);
+        } while (next != null && out.size() < target && requests < maxRequests && !cancelled.getAsBoolean());
+        return new LevelPage(out, next, hidden, requests);
+    }
+
+    /** Tope de peticiones para llenar una página: el coste por clic sigue acotado aunque las carpetas sean enormes. */
+    static final int MAX_REQUESTS_PER_PAGE = 25;
+
+    /**
+     * Siguiente {@code start}: si OCI devolvió un nextStartWith DENTRO de una carpeta ya listada (habitual cuando la
+     * carpeta tiene más de 1.000 objetos), se salta todo su contenido empezando justo después de ella.
+     */
+    static String nextStart(String nextStartWith, List<String> prefixes) {
+        if (nextStartWith == null) {
+            return null;
+        }
+        for (int i = prefixes.size() - 1; i >= 0; i--) {
+            String pre = prefixes.get(i);
+            if (nextStartWith.startsWith(pre)) {
+                String after = skipPast(pre);
+                return after.compareTo(nextStartWith) > 0 ? after : nextStartWith;
             }
         }
-        return new LevelPage(out, lo.getNextStartWith(), hidden);
+        return nextStartWith;
+    }
+
+    /** Primer nombre posible después de todo lo que empieza por "carpeta/": "/" (0x2F) pasa a ser "0" (0x30). */
+    static String skipPast(String folderPrefix) {
+        return folderPrefix.substring(0, folderPrefix.length() - 1) + "0";
     }
 
     private static Entry toEntry(ObjectSummary o) {
@@ -207,21 +259,13 @@ public final class ObjectStorageService {
                 o.getMd5());
     }
 
-    /** Solo las subcarpetas de un nivel (para el árbol lateral), con tope. */
+    /** Solo las subcarpetas de un nivel (árbol lateral y selector de carpeta). */
     public LevelPage listFolders(String region, String bucket, String prefix, int limit) {
-        ListObjects lo = os(region).listObjects(ListObjectsRequest.builder()
-                .namespaceName(namespace())
-                .bucketName(bucket)
-                .prefix(prefix == null || prefix.isEmpty() ? null : prefix)
-                .delimiter("/")
-                .limit(limit)
-                .fields("name")
-                .build()).getListObjects();
-        List<Entry> out = new ArrayList<>();
-        if (lo.getPrefixes() != null) {
-            lo.getPrefixes().forEach(pre -> out.add(Entry.folder(pre)));
-        }
-        return new LevelPage(out, lo.getNextStartWith(), 0);
+        return listFolders(region, bucket, prefix, null, limit);
+    }
+
+    public LevelPage listFolders(String region, String bucket, String prefix, String start, int limit) {
+        return listLevel(region, bucket, prefix, null, start, limit, MAX_REQUESTS_PER_PAGE, true, true, null, () -> false);
     }
 
     /** ¿Existe al menos un objeto bajo el prefijo? (1 petición, limit=1). */

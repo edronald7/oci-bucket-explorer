@@ -14,9 +14,9 @@
 
 - RF-10 · Los buckets del compartment activo aparecen como "unidades" en la barra lateral, con la insignia de su clase de almacenamiento si no es Standard.
 - RF-11 · **Listado por nivel:** `ListObjects` con `delimiter="/"`, `prefix` igual a la ruta actual y `limit` configurable (1.000 por defecto). Nunca se recorren subprefijos al navegar.
-- RF-12 · Paginación explícita con `nextStartWith` y el botón "Cargar N más".
-- RF-13 · Filtro por prefijo resuelto en el servidor (`prefix = rutaActual + textoFiltro`).
-- RF-14 · Árbol lateral cargado por partes: solo los nodos expandidos, hasta 200 subcarpetas por nodo y un enlace "ver en la lista".
+- RF-12 · Lista central progresiva: los elementos aparecen mientras llegan; cada carga junta hasta 25 elementos o gasta hasta 30 peticiones, y "Cargar más…" continúa donde se quedó. Los valores se configuran en Preferencias.
+- RF-13 · Dos filtros por prefijo independientes, resueltos en el servidor (`prefix = carpeta + texto`), que se aplican con «Aplicar» (o Enter). **Árbol:** `Filtro por prefijo: [12 caracteres] (Aplicar) (✕)` debajo de ÁRBOL, siempre visible y fijo sobre las carpetas de la raíz del bucket; se conserva al navegar, se quita con la ✕ o al cambiar de bucket, y se pone en rojo tras 3 «Mostrar más…» en la raíz. **Lista:** una fila debajo de la barra de acciones (etiqueta, campo de 24 caracteres, Aplicar y mensaje) que aparece cuando la carpeta tiene más elementos por cargar; filtra solo la lista y se quita al cambiar de carpeta.
+- RF-14 · Árbol lateral progresivo: cada carga junta hasta 10 subcarpetas o gasta hasta 15 peticiones, y "Mostrar más…" continúa donde se quedó, sin límite de veces.
 - RF-15 · Barra de ruta editable que acepta `oci://bucket@namespace/prefijo/`.
 - RF-16 · Breadcrumbs clicables y botones Atrás, Adelante, Subir y Actualizar.
 - RF-17 · Favoritos con bucket, prefijo, región y compartment.
@@ -71,11 +71,12 @@
 
 - RF-70 · Tema claro/oscuro que sigue al sistema operativo en vivo, con un botón para fijar Claro u Oscuro. Se guarda en las preferencias.
 - RF-71 · Iconos de ventana, Dock y app nativa, logos y splash desde `assets/`.
+- RF-73 · Interfaz en español (por defecto) e inglés: se detecta del sistema operativo la primera vez y se puede elegir desde la primera pantalla del asistente o en Preferencias.
 - RF-72 · "Acerca de" con la versión, el autor, el contacto de soporte (con un correo prellenado con datos técnicos), el código fuente y la licencia MIT.
 
 ## No funcionales
 
 - RNF-01 · La interfaz nunca se bloquea: todas las llamadas a OCI se hacen fuera del hilo de JavaFX.
-- RNF-02 · Coste acotado: listar un nivel cuesta **1 petición por página**, y la barra de estado lo muestra.
+- RNF-02 · Coste acotado y visible: cada carga tiene un tope de peticiones (15 en el árbol, 30 en la lista), y la barra de estado muestra cuántas se hicieron. OCI aplica el `limit` a los objetos que recorre, no a las carpetas, así que cuando el `nextStartWith` cae dentro de una carpeta ya listada se salta su contenido.
 - RNF-03 · Uso completo con teclado mediante atajos (ruta, filtro, abrir, subir de nivel, renombrar, eliminar, copiar/cortar/pegar, favoritos).
 - RNF-04 · Sin dependencias externas: no requiere la CLI `oci` ni Python, y los paquetes nativos incluyen su propio Java 21.
